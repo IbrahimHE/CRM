@@ -37,20 +37,25 @@ function demo(){
     for(let i=0;i<3;i++)s.sites['r'+n+'_'+i]={kind:'referral',name:['عيادة تحويل '+a[0]+' '+(i+1),a[1]+' Referral Clinic '+(i+1)],...z};
     for(let i=0;i<16+(n<4);i++)s.sites['p'+n+'_'+i]={kind:'pharmacy',name:['صيدلية '+a[0]+' '+(i+1),a[1]+' Pharmacy '+(i+1)],...z};n++}
   for(let i=0;i<150;i++){const f=F[i%13],g=G[i%11];s.doctors['d'+i]={name:['د. '+f[0]+' '+g[0],'Dr '+f[1]+' '+g[1]],cls:i%12==0?'A':i%5==1?'B':'C',spec:P[i%4],site:pl[(i*7)%18]}}
-  s.settings.start=add(today(),-10);
+  s.settings.start=add(today(),-20);
   const flat=o=>Object.fromEntries(Object.entries(o).map(([k,x])=>[k,{...x,area:nm(x.area),city:nm(x.city)}]));
   const{r,len}=fit(s.settings,s.settings.start,{docs:s.doctors,sites:flat(s.sites)});s.settings.len=len;
   s.plan={start:s.settings.start,len,days:r.days,info:info(r)};let k=0;
-  for(const d in r.days){const m=s.visits[d.slice(0,7)]??={},x=r.days[d];if(d<today())for(const id of[...x.d,...x.p,...x.r]){if(++k%19)m[d+'_'+id]={at:d+'T10:00'}}}
+  for(const d in r.days){const m=s.visits[d.slice(0,7)]??={},x=r.days[d];if(d<today())[...x.d,...x.p,...x.r].forEach((id,i)=>{if(!(++k%19))return;const v=m[d+'_'+id]={at:d+(i%8<5?'T'+String(9+i%5).padStart(2,'0'):'T'+(17+i%3))+':15'};
+    if(s.doctors[id]){v.prod='Product '+(k%4+1);if(k%3==0)v.rem='Product '+(k%4+2);if(k%11==0)v.note='Asked for samples'}
+    else if(s.sites[id].kind=='pharmacy'){if(k%2)v.order=(k%5+1)*10+' boxes';if(k%7==0)v.note='Prefers credit'}})}
+  Object.keys(r.days).filter(d=>d<today()).forEach((d,i)=>{if(i%2==0)s.units['u'+i]={date:d,name:'Sur - Unit '+(i%3+1),hosp:nm(s.sites[pl[i%18]].name),reg:'1',med:'2',ho:'',msg:'Product '+(i%4+1)}});
+  s.report={name:'Sample Rep',company:'Sample Company'};
   return s}
 const info=r=>({need:r.need,cap:r.cap,cut:r.cut,left:r.left,pleft:r.pleft,rshort:r.rshort});
 function workDays(c,from){const o=[];for(let i=0;i<c.len;i++){const d=add(c.start,i);if(d>=from&&!c.off.includes(dt(d).getDay()))o.push(d)}return o}
 
-/* ---- storage: everything lives in localStorage.repData on this device ---- */
+/* ---- storage: everything lives in localStorage on this device, the real list in repData and the sample in repSample ---- */
 let tellT;
 let undoS=null; // everything as it was before the last deletion; any later change drops it
 const tell=(t,ms,u)=>{clearTimeout(tellT);$('undo').hidden=!u;$('msg').hidden=!t;$('msgT').textContent=t||'';if(ms)tellT=setTimeout(()=>tell(''),ms)};
-function persist(){undoS=null;$('undo').hidden=true;if(mode!='local')return;try{localStorage.repData=JSON.stringify(S)}catch{tell(L('آخر تعديل ما اتحفظ في الجهاز ده. نزّل نسخة احتياطية هسه.','The last change was not saved on this device. Back up now.'))}}
+const slot=()=>mode=='demo'?'repSample':'repData'; // the sample never touches the real list
+function persist(){undoS=null;$('undo').hidden=true;try{localStorage[slot()]=JSON.stringify(S)}catch{tell(L('آخر تعديل ما اتحفظ في الجهاز ده. نزّل نسخة احتياطية هسه.','The last change was not saved on this device. Back up now.'))}}
 const patch=(name,o)=>{for(const k in o)o[k]===null?delete S[name][k]:S[name][k]=o[k];persist()};
 const setDoc=(name,v)=>{S[name]=v;persist()};
 const visit=(date,id,v)=>{const m=date.slice(0,7),k=date+'_'+id;S.visits[m]??={};v?S.visits[m][k]=v:delete S.visits[m][k];persist()};
@@ -60,24 +65,24 @@ function load(raw){ // throws on anything that is not our data
   if(!ob(r)||!ob(r.doctors)||!ob(r.sites)||!ob(r.visits))throw Error('not planner data');
   for(const d of Object.values(r.doctors))if(!/^[ABC]$/.test(d.cls))d.cls='C';
   return{doctors:r.doctors,sites:r.sites,visits:r.visits,units:ob(r.units)?r.units:{},report:ob(r.report)?r.report:{},plan:ob(r.plan)&&ob(r.plan.days)?r.plan:null,settings:{...DEF(),...r.settings}}}
-function connect(){
-  let r=null;try{r=localStorage.repData}catch{}
-  if(!r)return;
-  try{S=load(r);mode='local';morning()}catch{try{localStorage.repDataDamaged=r}catch{}tell(L('البيانات المحفوظة فيها مشكلة. استرجع آخر نسخة احتياطية من القوائم.','The saved data is damaged. Restore your last backup from Lists.'))}
+const kept=k=>{try{return localStorage[k]||null}catch{return null}},keep=(k,v)=>{try{v==null?delete localStorage[k]:localStorage[k]=v}catch{}};
+// opens the real list or the sample: the one asked for, else the one used last, else the sample when there is no real list
+function connect(m){
+  mode=m||(kept('repUse')=='sample'||!kept('repData')&&kept('repUse')!='real'?'demo':'local');
+  undoS=null;sel=null;near='';fresh=null;const r=kept(slot());
+  try{S=r?load(r):mode=='demo'?demo():blank();if(r)morning()}
+  catch{S=mode=='demo'?demo():blank();if(mode=='local'){keep('repDataDamaged',r);tell(L('البيانات المحفوظة فيها مشكلة. استرجع آخر نسخة احتياطية من القوائم.','The saved data is damaged. Restore your last backup from Lists.'))}}
   render()}
-function begin(){ // leave the sample
-  if(mode!='demo')return true;
-  S=blank();mode='local';navigator.storage?.persist?.().catch(()=>{});
-  render();return true}
+function use(m){keep('repUse',m=='demo'?'sample':'real');tell('');if(m=='local')navigator.storage?.persist?.().catch(()=>{});connect(m)}
 function save(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 const lastBk=()=>{try{return localStorage.repBackup||''}catch{return''}};
 const bkDue=()=>mode=='local'&&(lastBk()?D0(today())-D0(lastBk())>=7:all().length>=10);
 function backup(){
   if(mode=='demo'){tell(L('دي بيانات تجريبية، ما في شي نحفظه لسه.','This is sample data, so there is nothing to back up yet.'),6000);return}
   save('rep-backup-'+today()+'.json',JSON.stringify(S),'application/json');try{localStorage.repBackup=today()}catch{}render()}
-async function restore(file){let s;
+async function restore(file){let s; // a backup is always real data
   try{s=load(await file.text())}catch{tell(L('الملف ده ما نسخة احتياطية من البرنامج.','That file is not a backup from this planner.'));return}
-  const n=Object.keys(s.doctors).length;
+  const n=Object.keys(s.doctors).length;if(mode=='demo')use('local');
   if(mode=='local'&&!isEmpty(S)&&!confirm(L(`النسخة فيها ${n} دكتور، وحتمسح كل البيانات الموجودة هسه وتحل محلها. نواصل؟`,`This backup has ${n} doctors. It will replace everything here now. Continue?`)))return;
   S=s;mode='local';persist();tell(L('النسخة رجعت.','Backup restored.'),6000);render()}
 
@@ -114,8 +119,8 @@ let from0=null;
 const sig=()=>{let h=0;for(const c of Object.keys(S.doctors).sort().map(i=>i+S.doctors[i].cls+S.doctors[i].site).concat(Object.keys(S.sites).filter(i=>S.sites[i].kind=='referral').sort()).join())h=(h*31+c.charCodeAt(0))|0;return h};
 // a visit that was not on that day's list means later visits to that doctor should move
 const extra=()=>all().some(([k])=>{const d=k.slice(0,10),i=k.slice(11);return S.doctors[i]&&d>=S.plan.since&&d<today()&&!S.plan.days[d]?.d.includes(i)});
-function morning(){const t=today();if(mode!='local')return;
-  try{if(localStorage.repMorning==t)return;localStorage.repMorning=t}catch{}
+function morning(){const t=today(),mk=mode=='demo'?'repMorningS':'repMorning';
+  if(kept(mk)==t)return;keep(mk,t);
   if(!S.plan?.since||t<S.plan.start||t>=add(S.plan.start,S.plan.len))return;
   const n=missed();if(!n&&!extra()&&S.plan.sig==sig())return;make();
   if(!n)tell(L('حدثنا البلان حسب زياراتك وقائمتك الجديدة.','The plan was updated for your recent visits and list changes.'),8000);
@@ -137,7 +142,7 @@ function nextH(){const d=Object.keys(S.plan?.days||{}).sort().find(d=>d>today()&
 function render(){
   document.documentElement.lang=lang;document.documentElement.dir=lang=='ar'?'rtl':'ltr';$('lang').textContent=lang=='ar'?'English':'العربية';
   document.querySelectorAll('[data-en]').forEach(e=>{if(e.placeholder&&e.id=='q'){e.placeholder=L('ابحث','Search');return}e.dataset.ar??=e.textContent;e.textContent=L(e.dataset.ar,e.dataset.en)});
-  $('demo').hidden=mode!='demo';
+  $('demo').hidden=mode!='demo';$('toS').hidden=mode=='demo';$('start').textContent=kept('repData')?L('ارجع لقائمتي','Back to my list'):L('ابدأ بقائمتي','Start with my list');
   for(const v of['today','plan','list','rep'])$(v).hidden=v!=view;
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v==view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('segs').innerHTML='';({today:rToday,plan:rPlan,list:rList,rep:rRep})[view]()}
@@ -217,6 +222,7 @@ function rData(){const[a,b]=rSpan(),o={a,b,days:{},docs:{},n:{d:0,p:0,r:0},gone:
   for(const z of Object.values(o.days))z.d.sort((p,q)=>p.x.cls.localeCompare(q.x.cls)||nm(p.x.name).localeCompare(nm(q.x.name)));
   return o}
 const rType=()=>`<label>${L('نوع التقرير','Report type')}<select id="rT"><option value="day" ${rp.t=='day'?'selected':''}>${L('الفورم اليومي للشركة','Company daily form')}</option><option value="sum" ${rp.t=='sum'?'selected':''}>${L('ملخص فترة','Summary of a period')}</option></select></label>`;
+const lastDay=()=>all().map(([k])=>k).filter(k=>k[11]!='@'&&k.slice(0,10)<=today()).sort().at(-1)?.slice(0,10);
 const rDay0=()=>rp.d&&rp.d<=today()?rp.d:today();
 function dayData(){const d=rDay0(),o={d,docs:[],ph:[],ref:0,units:Object.entries(S.units).filter(e=>e[1].date==d)};
   for(const[k,v]of Object.entries(S.visits[d.slice(0,7)]||{}).sort((a,b)=>(a[1].at||'').localeCompare(b[1].at||''))){const i=k.slice(11);if(!k.startsWith(d)||i[0]=='@')continue;
@@ -233,7 +239,7 @@ function rDay(){
   $('rep').innerHTML=`<div class="np"><div class="g">${rType()}<label>${L('اليوم','Day')}<input type="date" id="rD" value="${o.d}" max="${today()}"></label></div>
   <div class="g" style="margin-top:12px"><label>${L('اسم المندوب (MR)','Your name (MR)')}<input id="rN" dir="auto" value="${esc(R.name)}"></label><label>${L('القسم (Department)','Department')}<input id="rDp" dir="auto" value="${esc(DEPT())}"></label></div>
   <div class="row" style="margin-top:12px"><button class="p" data-a="pdf">${L('اطبع أو احفظ PDF','Print or save as PDF')}</button><button data-a="xls">${L('نزّل ملف لـ Excel','Download for Excel')}</button><button data-a="unit">${L('أضف زيارة وحدة (Unit)','Add unit visit')}</button></div>
-  ${!o.docs.length&&!o.ph.length&&!o.units.length?`<div class="warn">${L('ما في زيارات مسجلة في اليوم ده.','No visits are recorded on this day.')}</div>`:todo.length?`<div class="warn"><b>${L('راجع قبل ما ترسل:','Check before sending:')}</b> ${esc(todo.join(L('، ','; ')))}.</div>`:''}</div>
+  ${!o.docs.length&&!o.ph.length&&!o.units.length?`<div class="warn">${L('ما في زيارات مسجلة في اليوم ده.','No visits are recorded on this day.')}${lastDay()?`<div class="row" style="margin-top:8px"><button data-a="lastD">${L('افتح آخر يوم فيه زيارات','Open the last day with visits')}</button></div>`:''}</div>`:todo.length?`<div class="warn"><b>${L('راجع قبل ما ترسل:','Check before sending:')}</b> ${esc(todo.join(L('، ','; ')))}.</div>`:''}</div>
   <article class="paper form">${mode=='demo'?`<div class="warn"><b>Sample data, not a real report</b></div>`:''}
   <p><b>Date:</b> ${dmy(o.d)}<br><b>MR:</b> ${bi(R.name)}<br><b>Department:</b> ${bi(DEPT())}</p><p style="margin-top:12px"><b>Daily visit</b></p>
   <h3>Doctors</h3>${tb([32,10,10,18,14,16],['','AM','PM','Main product','Reminder','Remarks'],o.docs.map(({k,v,x})=>[bi(nm(x.name))+(nm(x.spec)?' - '+bi(nm(x.spec)):'')+ed('edit',k),...ap(v),bi(v.prod),bi(v.rem),bi(v.note)]),12)}
@@ -375,7 +381,7 @@ const A={
   unit:b=>editUnit(b.dataset.i),pdf:()=>rPrint(),xls:()=>rCsv(),
   me(){tell(L('بنقرأ موقعك…','Reading your location…'));locate().then(p=>{pos=from0=p;near='@me';tell('');render()}).catch(()=>tell(noGps()))},
   order(){tell(L('بنقرأ موقعك…','Reading your location…'));locate().then(p=>{from0=p;tell(Object.values(S.sites).some(hasLoc)?'':L('لسه ما في لوكيشنات مسجلة، فالترتيب حيتحسن كل ما تسجل أماكن.','No places have a saved location yet. The order improves as you save them.'),8000);render()}).catch(()=>tell(noGps()))},
-  adoc(b){if(mode=='demo'){tell(L('دي بيانات تجريبية، والبتضيفه هنا ما بيتحفظ. اضغط "ابدأ بقائمتي" أول.','This is sample data, so nothing you add here is kept. Press Start with my list first.'));scrollTo(0,0);return}editDoc(null,b.dataset.i);atStop=b.dataset.i},reg(){if(begin())register()},newp(){if(begin()){editSite(null);here=true;$('sk').value='hospital';fillLoc()}},bk:()=>backup(),
+  adoc(b){editDoc(null,b.dataset.i);atStop=b.dataset.i},reg:()=>register(),lastD(){rp.d=lastDay()},newp(){editSite(null);here=true;$('sk').value='hospital';fillLoc()},bk:()=>backup(),
   arr:b=>{const i=b.dataset.i;if(has(day,'@'+i)){skip.add(day+i);visit(day,'@'+i,null)}else if(day==today())arrive(i);else visit(day,'@'+i,{at:day+'T12:00',late:1})},
   loc:b=>editSite(b.dataset.i),selOn(){sel=new Set},selOff(){sel=null},pick:b=>b.checked?sel.add(b.dataset.i):sel.delete(b.dataset.i),
   selAll(){sel=new Set(sel.size==shown.length?[]:shown)},selDel(){if(remove([...sel]))sel=null},
@@ -399,13 +405,15 @@ function impT(){const{k,o}=parse(),bad=o.map((x,i)=>x.ok?0:i+1).filter(Boolean);
   const out=k=='loc'?0:o.filter(x=>x.city===null).length;
   $('ip').textContent=o.length?L(`${o.length-bad.length} جاهز للإضافة.`,`${o.length-bad.length} ready to add.`)+(bad.length?L(` ${bad.length} ناقص أو اسمه ما مطابق (صف ${bad.slice(0,8).join('، ')}) وما حيتضاف.`,` ${bad.length} incomplete or not matched (row ${bad.slice(0,8).join(', ')}) and will be skipped.`):'')+(out?L(` منهم ${out} بدون مدينة أو بره الخرطوم وشمال أم درمان.`,` ${out} of those have no city or are outside Khartoum and North Omdurman.`):''):''}
 $('imp').onclick=impO;$('it').oninput=$('ik').oninput=impT;
-$('start').onclick=()=>{if(begin()){view='today';render();impO()}};
-sub('dImp',()=>{const{k,o}=parse(),g=o.filter(x=>x.ok);if(!g.length){$('ip').textContent=L('ما في صفوف كاملة نضيفها.','There are no complete rows to add.');return false}if(!begin())return false;
+$('start').onclick=()=>{view='today';day=today();use('local');if(isEmpty(S))impO()};
+$('toS').onclick=()=>{view='today';day=today();use('demo');scrollTo(0,0)};
+$('resetS').onclick=()=>{if(!confirm(L('نمسح تعديلاتك في التجربة ونرجعها من الأول؟ قائمتك الحقيقية ما بتتأثر.','Clear your changes to the sample and start it again? Your real list is not affected.')))return;keep('repSample',null);day=today();use('demo')};
+sub('dImp',()=>{const{k,o}=parse(),g=o.filter(x=>x.ok);if(!g.length){$('ip').textContent=L('ما في صفوف كاملة نضيفها.','There are no complete rows to add.');return false}if(mode=='demo'&&!confirm(L('إنت في القائمة التجريبية. نضيف الأسماء دي للتجربة، وما لقائمتك الحقيقية؟','You are in the sample list. Add these to the sample, not to your real list?')))return false;
   if(k=='loc'){patch('sites',Object.fromEntries(g.map(x=>[x.id,{...S.sites[x.id],...x.p}])));$('it').value='';return}
   const ps={},pd={},site=(n,a,c,kind)=>{const m={...S.sites,...ps};let i=findSite(n,a,m);if(!i){i=uid('s');ps[i]={name:n,area:a,city:c,kind}}return i};
   for(const x of g)if(k=='doctor'){const s=site(x.site,x.area,x.city,guess(x.site)),m={...S.doctors,...pd},i=Object.keys(m).find(j=>norm(m[j].name)==norm(x.name)&&m[j].site==s)||uid('d');pd[i]={name:x.name,cls:x.cls,spec:x.spec,site:s}}else{const i=site(x.name,x.area,x.city,k),o=S.sites[i];if(k=='referral'&&o&&o.kind!=k)ps[i]={...o,kind:k}} // already saved as an ordinary clinic
   if(Object.keys(ps).length)patch('sites',ps);if(Object.keys(pd).length)patch('doctors',pd);$('it').value='';view='list';$('lk').value=k});
-$('addD').onclick=()=>begin()&&editDoc(null);$('addS').onclick=()=>begin()&&editSite(null);
+$('addD').onclick=()=>editDoc(null);$('addS').onclick=()=>editSite(null);
 sub('dDoc',()=>{const n=$('dp').value.trim(),a=$('da').value.trim();if(!$('dn').value.trim()||!n||!a)return false;let s=findSite(n,a);if(!s){s=uid('s');patch('sites',{[s]:{name:n,area:a,city:TERR[$('dci').value],kind:guess(n)}})}const old=!cur&&Object.keys(S.doctors).find(i=>S.doctors[i].site==s&&norm(S.doctors[i].name)==norm($('dn').value)),id=cur||old||uid('d');
   if(old)tell(nm(S.doctors[old].name)+L(' موجود في قائمتك من قبل',' was already in your list')+(asVisit?L('، سجلنا الزيارة.',', so only the visit was recorded.'):'.'),8000);
   else patch('doctors',{[id]:{name:$('dn').value.trim(),cls:$('dc').value,spec:$('dsp').value.trim(),site:s}});
@@ -443,9 +451,9 @@ $('exp').onclick=()=>{const rows=[['date','time','name','type','class','place','
   save('visits.csv',toCsv(rows),'text/csv')};
 const toCsv=rows=>'\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"').join(',')).join('\r\n');
 setInterval(()=>{if(today()!=seen){if(day==seen)day=today();seen=today();from0=null;morning();render()}},30000);
-S=demo();render();connect();
+connect();
 if(gps)navigator.permissions?.query({name:'geolocation'}).then(p=>p.state=='granted'&&locate().then(p=>{from0=p;render()})).catch(()=>{});
-addEventListener('storage',e=>{if(e.key=='repData'&&e.newValue)connect()}); // same planner open in another tab
+addEventListener('storage',e=>{if(e.key==slot()&&e.newValue)connect(mode)}); // same planner open in another tab
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.__rep={get S(){return S},get mode(){return mode}};
 }

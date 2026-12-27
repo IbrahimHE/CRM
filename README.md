@@ -6,6 +6,10 @@ A visit planner for one medical rep, in Arabic and English. Nothing to install o
 
 On Android, open the link in Chrome, then choose **Add to Home screen** and allow precise location.
 
+## Try it first
+
+The app opens with a sample list of invented doctors and three weeks of visits. Tick visits, edit entries and make reports in it: changes are saved, but kept apart from the real list, and its reports are marked as sample data. **Start with my list** opens the real list; **Lists > Try the sample list** goes back; **Reset sample** starts the sample again.
+
 ## Set up
 
 1. **Start with my list**, then paste columns from Excel:
