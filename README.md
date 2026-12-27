@@ -31,6 +31,15 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 
 In **Lists**, tap any doctor, place or recorded visit. **Undo** appears after a deletion.
 
+## Files
+
+- `index.html`: the page; `sw.js`: offline support. Both must stay in the main folder.
+- `css/style.css`: the design
+- `js/planner.js`: builds the visit plan; `js/app.js`: screens, buttons and reports
+- `icons/`, `manifest.webmanifest`: home screen icon and name
+
+Keep the folder together: `index.html` does not work without `css` and `js`.
+
 ## Your data
 
 - Everything stays in the browser on that device. Nothing is uploaded and devices do not sync.

@@ -8,5 +8,9 @@
 !index.html
 !sw.js
 !manifest.webmanifest
-!icon-192.png
-!icon-512.png
+!css/
+!css/*.css
+!js/
+!js/*.js
+!icons/
+!icons/icon-*.png
