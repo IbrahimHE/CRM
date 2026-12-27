@@ -23,6 +23,7 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 ## Every day
 
 - **Today** shows where to start and the order of stops. Missed and unplanned visits are worked into the plan the next time it is opened in the morning.
+- **Where am I working now?** changes today's tasks to the area you choose, or to the area of the nearest saved place with **Update tasks from my location**. Visits already made today stay, and replaced doctors go back into the rest of the cycle. **Undo** puts the list back.
 - **I'm here** records the arrival and, the first time, the place's location. **Track my location** checks in after a minute within 200 metres, while the page stays open.
 - Tick each visit, then use **Details** for AM/PM, products, remarks, orders and feedback.
 

@@ -166,16 +166,43 @@ function rToday(){
     return`<div class="stop ${ar?'here':''} ${s.ph?'ph':''}"><h3>${esc(nm(x.name))}</h3><p class="mut">${esc(place(x))}${ar?' · '+L('وصلت ','Arrived ')+esc(ar.at.slice(11,16)):''}</p>${s.ph?line(s.id,L('زرت الصيدلية','Pharmacy visited'),done[s.id]?L('اتزارت في السايكل ده','Seen this cycle'):L('أول زيارة في السايكل','First visit this cycle')):(s.rf?line(s.id,L('زرت عيادة التحويل','Referral clinic visited'),L(`${done[s.id]||0} زيارات في السايكل ده`,`${done[s.id]||0} visits this cycle`)):'')+s.docs.map(i=>{const d=S.doctors[i];return line(i,nm(d.name),[nm(d.spec),L(`${done[i]||0} من ${freq[d.cls]} زيارات`,`${done[i]||0} of ${freq[d.cls]} visits`)].filter(Boolean).join(' · '),d.cls)}).join('')}
     <div class="row"><button class="${ar?'':'p'}" data-a="arr" data-i="${esc(s.id)}">${ar?L('ألغي الوصول','Undo arrival'):L('وصلت','I’m here')}</button>${s.ph?'':`<button data-a="adoc" data-i="${esc(s.id)}">${L('أضف دكتور هنا','Add doctor here')}</button>`}<button data-a="loc" data-i="${esc(s.id)}">${hasLoc(x)?L('عدّل اللوكيشن','Edit location'):L('سجّل اللوكيشن','Save location')}</button><a class="btn" style="border-color:transparent" href="${esc(dir)}" target="_blank" rel="noopener">${L('الطريق','Directions')}</a></div></div>`}).join('')+'</div>';
   $('today').innerHTML=h}
+/* ---- today's tasks follow the rep: the area chosen, or the area of the nearest saved place ---- */
+const planOr=()=>S.plan||{start:S.settings.start,len:S.settings.len,days:{},info:{need:0,cap:0,cut:{A:0,B:0,C:0},left:0,pleft:0}};
+function retarget(p){
+  const t=today(),c=S.settings;let city,area;
+  if(p){if(p.acc>2000)return tell(L('الـGPS ما دقيق هسه. اختار المنطقة من القائمة.','GPS is too rough right now. Choose the area from the list.'));
+    const n=Object.values(S.sites).filter(hasLoc).map(x=>[km(p,x),x]).sort((a,b)=>a[0]-b[0])[0];
+    if(!n)return tell(L('لسه ما في أماكن مسجل لوكيشنها، فاختار المنطقة من القائمة.','No places have a saved location yet, so choose the area from the list.'));
+    if(n[0]>10)return tell(L(`أقرب مكان مسجل بعيد منك ${Math.round(n[0])} كم، فما غيرنا مهام اليوم. اختار المنطقة من القائمة.`,`The nearest saved place is ${Math.round(n[0])} km away, so today’s tasks were not changed. Choose the area from the list.`));
+    city=nm(n[1].city);area=nm(n[1].area)}
+  else[city,area]=near.split('|');
+  const inC=x=>x&&nm(x.city)==city,inA=x=>!area||nm(x.area)==area,l=Object.values(S.sites).filter(x=>inC(x)&&inA(x)&&hasLoc(x)),
+    o=p||(l.length?{lat:l.reduce((n,x)=>n+x.lat,0)/l.length,lng:l.reduce((n,x)=>n+x.lng,0)/l.length}:null),far=x=>o&&hasLoc(x)?km(o,x):999;
+  const {last,done}=stats(),f=FR(),age=i=>last[i]?D0(t)-D0(last[i]):99,old=S.plan?.days?.[t]||{},siteOf=i=>S.sites[S.doctors[i]?S.doctors[i].site:i];
+  // what was visited today, or is waiting where the rep has already arrived, stays
+  const seen=Object.keys(S.visits[t.slice(0,7)]||{}).filter(k=>k.startsWith(t)&&k[11]!='@').map(k=>k.slice(11));
+  const stay=(l,ok)=>[...new Set([...(l||[]).filter(i=>has(t,i)||has(t,'@'+(S.doctors[i]?.site||i))),...seen])].filter(ok);
+  const fill=(kept,ids,max,rank)=>[...kept,...ids.filter(i=>!kept.includes(i)&&inC(siteOf(i))).sort((a,b)=>inA(siteOf(b))-inA(siteOf(a))||(inA(siteOf(a))?0:far(siteOf(a))-far(siteOf(b)))||rank(a,b)||far(siteOf(a))-far(siteOf(b))).slice(0,Math.max(0,max-kept.length))];
+  const kd=stay(old.d,i=>S.doctors[i]),due=Object.keys(S.doctors).filter(i=>(done[i]||0)<(f[S.doctors[i].cls]||0)&&age(i)>=5),name=area||city;
+  if(kd.length>=c.per)return tell(L(`وصلت حد اليوم (${c.per} دكاترة)، فما غيرنا المهام.`,`You are already at today’s limit of ${c.per} doctors, so the tasks were not changed.`));
+  if(!due.some(i=>inC(siteOf(i))&&inA(siteOf(i))))return tell(L(`ما في دكاترة باقين في ${name} في السايكل ده، فما غيرنا مهام اليوم.`,`No doctors are due in ${name} this cycle, so today’s tasks were not changed.`));
+  const d=fill(kd,due,c.per,(a,b)=>S.doctors[a].cls.localeCompare(S.doctors[b].cls)||(last[a]||'').localeCompare(last[b]||''));
+  const kind=k=>Object.keys(S.sites).filter(i=>S.sites[i].kind==k),least=(a,b)=>(done[a]||0)-(done[b]||0)||(last[a]||'').localeCompare(last[b]||'');
+  const ph=fill(stay(old.p,i=>S.sites[i]?.kind=='pharmacy'),kind('pharmacy').filter(i=>!done[i]),c.pper,least),r=fill(stay(old.r,i=>S.sites[i]?.kind=='referral'),kind('referral').filter(i=>age(i)>=3),c.rper,least);
+  const before=JSON.stringify(S),P=planOr();setDoc('plan',{...P,days:{...P.days,[t]:{d,p:ph,r}}});
+  const redo=S.plan.info?.need>0&&t>=S.plan.start&&t<add(S.plan.start,S.plan.len);if(redo)make(true); // a list without a built plan has nothing to rearrange
+  const fresh=d.filter(i=>!kd.includes(i)),out=[...new Set(fresh.map(siteOf).filter(x=>!inA(x)).map(x=>nm(x.area)))];undoS=before;
+  tell(L(`مهام اليوم بقت حسب ${name}: ${fresh.length} دكاترة`,`Today’s tasks now follow ${name}: ${fresh.length} doctors`)+(out.length?L(`، منهم ناس من ${out.join('، ')} عشان نكمل اليوم`,`, some from ${out.join(', ')} to fill the day`):'')+(redo?L('. باقي السايكل اترتب من جديد.','. The rest of the cycle was rearranged.'):'.'),20000,true)}
 let near='';
 function nearH(){
   const ar={};for(const x of Object.values(S.sites)){const c=nm(x.city),a=nm(x.area);(ar[c]??=new Set).add(a)}
   const opt=(v,t)=>`<option value="${esc(v)}" ${v==near?'selected':''}>${esc(t)}</option>`;
-  let h=`<div class="near"><label for="near">${L('أنا شغال وين هسه؟','Where am I working now?')}</label><select id="near">${opt('',L('اختار المنطقة','Choose an area'))}${Object.keys(ar).sort().map(c=>opt(c+'|',L('كل ','All of ')+(c||L('المناطق','areas')))+[...ar[c]].sort().map(a=>opt(c+'|'+a,[a,c].filter(Boolean).join(L('، ',', ')))).join('')).join('')}${near=='@me'?opt('@me',L('الأقرب لموقعي','Closest to my location')):''}</select>`;
+  let h=`<div class="near"><label for="near">${L('أنا شغال وين هسه؟','Where am I working now?')} <span class="mut">${L('مهام اليوم بتتغير حسب اختيارك','Today’s tasks change to match')}</span></label><select id="near">${opt('',L('اختار المنطقة','Choose an area'))}${Object.keys(ar).sort().map(c=>opt(c+'|',L('كل ','All of ')+(c||L('المناطق','areas')))+[...ar[c]].sort().map(a=>opt(c+'|'+a,[a,c].filter(Boolean).join(L('، ',', ')))).join('')).join('')}${near=='@me'?opt('@me',L('الأقرب لموقعي','Closest to my location')):''}</select>`;
   h+=`<div class="row" style="margin-top:8px"><button class="p" data-a="reg">${L('سجّل دكتور زرته هسه','Register a doctor I’m visiting')}</button></div>`;
-  if(gps)h+=`<div class="row" style="margin-top:8px"><button data-a="me">${L('الأقرب لموقعي','Closest to me')}</button><button data-a="newp">${L('أنا في مكان جديد','I’m at a new place')}</button></div>`;
+  if(gps)h+=`<div class="row" style="margin-top:8px"><button data-a="me">${L('حدّث المهام حسب موقعي','Update tasks from my location')}</button><button data-a="newp">${L('أنا في مكان جديد','I’m at a new place')}</button></div>`;
   if(near){const me=near=='@me',[c,a]=near.split('|'),{last,done}=stats(),plan=S.plan?.days?.[today()]?.d||[],f=FR(),mid=l=>l.length&&{lat:l.reduce((t,p)=>t+p.lat,0)/l.length,lng:l.reduce((t,p)=>t+p.lng,0)/l.length},m=a&&mid(Object.values(S.sites).filter(x=>nm(x.city)==c&&nm(x.area)==a&&hasLoc(x)));
     const l=Object.entries(S.doctors).map(([id,d])=>({id,d,x:S.sites[d.site]})).filter(o=>o.x&&(me?hasLoc(o.x):nm(o.x.city)==c)&&!plan.includes(o.id)&&!has(today(),o.id)&&(done[o.id]||0)<(f[o.d.cls]||0)).map(o=>({...o,k:me?km(pos,o.x):!a||nm(o.x.area)==a?0:m&&hasLoc(o.x)?1+km(m,o.x):1e3})).sort((p,q)=>p.k-q.k||p.d.cls.localeCompare(q.d.cls)||(last[p.id]||'').localeCompare(last[q.id]||'')).slice(0,8);
-    h+=l.length?`<p class="mut">${L('الأقرب ليك ولسه عندهم زيارات في السايكل:','Nearest to you with visits still due this cycle:')}</p>`+l.map(o=>`<div class="v"><span class="c ${esc(o.d.cls)}">${esc(o.d.cls)}</span><span style="flex:1">${esc(nm(o.d.name))}<small>${esc([nm(o.x.name),nm(o.x.area),me&&(o.k<1?Math.round(o.k*1000)+L(' متر',' m'):o.k.toFixed(1)+L(' كم',' km')),last[o.id]?L('آخر زيارة ','last visit ')+fmt(dt(last[o.id]),{day:'numeric',month:'short'}):L('ما اتزار','not visited')].filter(Boolean).join(' · '))}</small></span><button data-a="addT" data-i="${esc(o.id)}">${L('أضف لليوم','Add to today')}</button></div>`).join(''):`<p class="mut">${me?L('ما في دكاترة باقين في أماكن مسجل لوكيشنها.','No doctors are still due at places with a saved location.'):L('ما في دكاترة باقين هنا في السايكل ده.','No doctors left to see here this cycle.')}</p>`}
+    h+=l.length?`<p class="mut">${L('دكاترة تانيين قريبين منك ولسه عندهم زيارات:','Others near you with visits still due:')}</p>`+l.map(o=>`<div class="v"><span class="c ${esc(o.d.cls)}">${esc(o.d.cls)}</span><span style="flex:1">${esc(nm(o.d.name))}<small>${esc([nm(o.x.name),nm(o.x.area),me&&(o.k<1?Math.round(o.k*1000)+L(' متر',' m'):o.k.toFixed(1)+L(' كم',' km')),last[o.id]?L('آخر زيارة ','last visit ')+fmt(dt(last[o.id]),{day:'numeric',month:'short'}):L('ما اتزار','not visited')].filter(Boolean).join(' · '))}</small></span><button data-a="addT" data-i="${esc(o.id)}">${L('أضف لليوم','Add to today')}</button></div>`).join(''):`<p class="mut">${me?L('ما في دكاترة باقين في أماكن مسجل لوكيشنها.','No doctors are still due at places with a saved location.'):L('ما في دكاترة تانيين باقين هنا في السايكل ده.','No other doctors are due here this cycle.')}</p>`}
   return h+'</div>'}
 function rPlan(){
   $('ttl').textContent=L('بلان السايكل','Cycle plan');const c=S.plan;$('sub').textContent=c?fmt(dt(c.start),{day:'numeric',month:'long'})+L(' إلى ',' to ')+fmt(dt(add(c.start,c.len-1)),{day:'numeric',month:'long',year:'numeric'}):'';
@@ -297,7 +324,7 @@ function remove(ids){ // doctors, places and visits; true when something was del
   const before=JSON.stringify(S);
   for(const i of go){if(isV(i))delete S.visits[i.slice(0,7)][i];else{delete S.doctors[i];delete S.sites[i];for(const d of Object.values(S.plan?.days||{}))for(const f of'dpr')if(d[f])d[f]=d[f].filter(x=>x!=i)}}
   persist();undoS=before;tell(L(`اتحذف ${go.length}. `,`${go.length} deleted. `)+why,20000,true);return true}
-$('undo').onclick=()=>{if(!undoS)return;S=load(undoS);persist();tell(L('رجعنا المحذوف.','The deleted entries are back.'),6000);render()};
+$('undo').onclick=()=>{if(!undoS)return;S=load(undoS);persist();tell(L('رجعنا كل شي زي ما كان.','Everything is back as it was.'),6000);render()};
 function editVisit(k){curV=k;const v=has(k.slice(0,10),k.slice(11));if(!v)return;const x=visL().find(z=>z.id==k);$('vn').textContent=x.n;$('vd').value=k.slice(0,10);$('vt').value=v.note||'';$('ve').textContent='';
   const i=k.slice(11),ph=S.sites[i]?.kind=='pharmacy';$('vs').value=shift(v);$('vp').value=v.prod||'';$('vr').value=v.rem||'';$('vor').value=v.order||'';$('vD').hidden=!S.doctors[i];$('vO').hidden=!ph;$('vtl').textContent=ph?L('رأي الصيدلية (Feedback)','Feedback'):L('ملاحظات (Remarks)','Remarks');prods();open('dVis')}
 // morning or evening: what was chosen, else the time it was ticked, unless that was on another day
@@ -346,9 +373,9 @@ function capT(){const c=readF(),docs=Object.keys(S.doctors).length;if(!monE&&doc
   let best=null;for(let len=c.len;len<=(c.auto?MAXL:c.len);len++){const n=workDays({...c,len},c.start).length,f=freqOf(c,len),need=Object.values(S.doctors).reduce((t,d)=>t+(f[d.cls]||0),0),cap=capOf(c,n),sh=Math.max(0,need-cap);if(!best||sh<best.sh)best={len,n,f,need,cap,sh}}
   c.len=best.len;const{n,f,need,cap}=best,full=wd30(c)*c.per;let room=cap;const out=['A','B','C'].map(k=>{const w=Object.values(S.doctors).filter(d=>d.cls==k).length*(f[k]||0),p=Math.min(w,room);room-=p;return[k,w-p]}).filter(x=>x[1]);
   const avg=n?Math.min(cap/n,need/n).toFixed(1).replace('.0',''):0;$('cap').textContent=L(`${docs} دكتور محتاجين ${need} زيارة. السايكل حوالي ${c.len} يوم، منها ${n} يوم شغل، بمتوسط ${avg} زيارات في اليوم.`,`${docs} doctors need ${need} visits. The cycle is about ${c.len} days with ${n} working days, averaging ${avg} visits a day.`)+(need>cap?L(` السايكل بيشيل ${cap} بس. الأولوية A ثم B ثم C، فبتفضل بره البلان: `,` The cycle only holds ${cap}. A goes first, then B, then C, so these are left out: `)+out.map(x=>x[1]+L(' من كلاس '+x[0]+'\u200f',' class '+x[0])).join(L('، ',', '))+'.':'')+(c.month>full?L(` ${c.per} في اليوم بتدي ${full} زيارة في الشهر بس.`,` ${c.per} a day only allows ${full} a month.`):'');$('cap').style.color=need>cap?'var(--hot)':''}
-function make(){ // keeps finished days, plans the rest around visits already made
+function make(fixed){ // fixed: today's list was just chosen, so plan from tomorrow // keeps finished days, plans the rest around visits already made
   const c=S.settings,t=today(),old=S.plan?.start==c.start?S.plan.days:{},busy=Object.keys(S.visits[t.slice(0,7)]||{}).some(k=>k.startsWith(t)&&!k.startsWith(t+'_@'));
-  let from=c.start>t?c.start:t;if(busy&&old[t]&&from==t)from=add(t,1);
+  let from=c.start>t?c.start:t;if((busy||fixed)&&old[t]&&from==t)from=add(t,1);
   const keep=Object.fromEntries(Object.entries(old).filter(e=>e[0]<from));
   S.plan={start:c.start,len:c.len,days:{}};const{last,done}=stats();
   if(from>t&&keep[t])for(const i of keep[t].d)if(!has(t,i)){done[i]=(done[i]||0)+1;last[i]=t}
@@ -379,7 +406,7 @@ const A={
   day:b=>{day=add(day,+b.dataset.n)},now(){day=today()},go:b=>{day=b.dataset.d;view='today';scrollTo(0,0)},
   tick(b){const i=b.dataset.i;if(!b.checked&&has(day,i)?.note&&!confirm(L('الزيارة دي فيها ملاحظة. لو لغيتها الملاحظة حتتمسح. نلغيها؟','This visit has a note. Undoing the visit deletes the note. Undo it?')))return;visit(day,i,b.checked?day==today()?{at:stamp()}:{at:day+'T12:00',late:1}:null)}, // late: ticked on another day, so the time is not real
   unit:b=>editUnit(b.dataset.i),pdf:()=>rPrint(),xls:()=>rCsv(),
-  me(){tell(L('بنقرأ موقعك…','Reading your location…'));locate().then(p=>{pos=from0=p;near='@me';tell('');render()}).catch(()=>tell(noGps()))},
+  me(){tell(L('بنقرأ موقعك…','Reading your location…'));locate().then(p=>{pos=from0=p;near='@me';tell('');retarget(p);render()}).catch(()=>tell(noGps()))},
   order(){tell(L('بنقرأ موقعك…','Reading your location…'));locate().then(p=>{from0=p;tell(Object.values(S.sites).some(hasLoc)?'':L('لسه ما في لوكيشنات مسجلة، فالترتيب حيتحسن كل ما تسجل أماكن.','No places have a saved location yet. The order improves as you save them.'),8000);render()}).catch(()=>tell(noGps()))},
   adoc(b){editDoc(null,b.dataset.i);atStop=b.dataset.i},reg:()=>register(),lastD(){rp.d=lastDay()},newp(){editSite(null);here=true;$('sk').value='hospital';fillLoc()},bk:()=>backup(),
   arr:b=>{const i=b.dataset.i;if(has(day,'@'+i)){skip.add(day+i);visit(day,'@'+i,null)}else if(day==today())arrive(i);else visit(day,'@'+i,{at:day+'T12:00',late:1})},
@@ -425,11 +452,11 @@ sub('dDoc',()=>{const n=$('dp').value.trim(),a=$('da').value.trim();if(!$('dn').
   if(asVisit){if(!has(today(),id))visit(today(),id,{at:stamp()});view='today';day=today()}});
 $('dv').onclick=()=>{asVisit=true;$('dDoc').querySelector('form').requestSubmit();asVisit=false};
 $('dd').onclick=()=>{if(remove([cur])){$('dDoc').close();render()}};
-function addT(cur){const t=today(),p=S.plan||{start:S.settings.start,len:S.settings.len,days:{},info:{need:0,cap:0,cut:{A:0,B:0,C:0},left:0,pleft:0}},x=p.days[t]||{d:[],p:[]};const f=S.sites[cur]?S.sites[cur].kind=='referral'?'r':'p':'d',l=x[f]||[];if(!l.includes(cur))setDoc('plan',{...p,days:{...p.days,[t]:{...x,[f]:[...l,cur]}}})}
+function addT(cur){const t=today(),p=planOr(),x=p.days[t]||{d:[],p:[]};const f=S.sites[cur]?S.sites[cur].kind=='referral'?'r':'p':'d',l=x[f]||[];if(!l.includes(cur))setDoc('plan',{...p,days:{...p.days,[t]:{...x,[f]:[...l,cur]}}})}
 $('st').onclick=()=>{toggleT(cur);$('dSite').close();view='today';day=today();render()};
 $('bkUp').onclick=backup;$('bkIn').onclick=()=>$('bkF').click();$('bkF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
 $('dt').onclick=()=>{toggleT(cur);$('dDoc').close();view='today';day=today();render()};
-$('today').addEventListener('change',e=>{if(e.target.id=='near'){near=e.target.value;render();$('near').focus({preventScroll:true})}});
+$('today').addEventListener('change',e=>{if(e.target.id=='near'){near=e.target.value;if(near)retarget(near=='@me'?pos:null);render();$('near').focus({preventScroll:true})}});
 sub('dSite',()=>{const n=$('sn').value.trim(),a=$('sa').value.trim(),t=$('sl').value.trim();if(!n||!a)return false;const p=t?coords(t):null;if(t&&!p){$('se').textContent=L('ما لقينا أرقام اللوكيشن. الرابط القصير ما بينفع، انسخ الأرقام نفسها زي 15.6445, 32.4777','No coordinates found. Short links don’t work; copy the numbers themselves, like 15.6445, 32.4777');return false}
   const old=!cur&&findSite(n,a),id=cur||old||uid('s'),t0=today();
   if(old){if($('sk').value!='referral')$('sk').value=S.sites[old].kind;tell(n+L(' محفوظ من قبل، فما كررناه.',' was already saved, so it was not added twice.'),8000)}
