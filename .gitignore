@@ -1,0 +1,12 @@
+# This repository is public. Only the app's own files may be added;
+# lists, photos, reports and backups are ignored.
+*
+!.gitignore
+!.gitattributes
+!LICENSE
+!README.md
+!index.html
+!sw.js
+!manifest.webmanifest
+!icon-192.png
+!icon-512.png

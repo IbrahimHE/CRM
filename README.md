@@ -1,0 +1,39 @@
+# CRM: Medical rep planner
+
+A visit planner for one medical rep, in Arabic and English. Nothing to install or build.
+
+**Open it:** https://ibrahimhe.github.io/CRM/
+
+On Android, open the link in Chrome, then choose **Add to Home screen** and allow precise location.
+
+## Set up
+
+1. **Start with my list**, then paste columns from Excel:
+   - Doctors: name, class (A, B or C), hospital or clinic, area, city, specialty
+   - Pharmacies, hospitals and referral clinics: name, area, city
+   - The city must be Khartoum or North Omdurman. Plain "Omdurman" counts as North Omdurman.
+2. **Plan > Build the plan.** Defaults: up to 8 doctors, 4 pharmacies and 2 referral clinics a day; classes A and B at least twice a month, class C once a cycle; a cycle of 4 to 6 weeks. If the list is too long, A is kept first, then B, then C.
+
+No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** to build it while working.
+
+## Every day
+
+- **Today** shows where to start and the order of stops. Missed and unplanned visits are worked into the plan the next time it is opened in the morning.
+- **I'm here** records the arrival and, the first time, the place's location. **Track my location** checks in after a minute within 200 metres, while the page stays open.
+- Tick each visit, then use **Details** for AM/PM, products, remarks, orders and feedback.
+
+## Reports
+
+- **Company daily form:** Doctors, Pharmacy and Units for one day, on one A4 page.
+- **Summary of a period:** totals, coverage by class and a daily log.
+
+## Edit or delete
+
+In **Lists**, tap any doctor, place or recorded visit. **Undo** appears after a deletion.
+
+## Your data
+
+- Everything stays in the browser on that device. Nothing is uploaded and devices do not sync.
+- Clearing the browser's data deletes it. Use **Lists > Back up everything** every week.
+- Never add lists, reports, photos or backups to this repository: it is public.
+- Do not record patient details.
