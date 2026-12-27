@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="css/style.css">
 </head><body>
 <header><div class="w">
-<div class="row top"><nav aria-label="Views"><button id="tToday" data-v="today" data-en="Today">اليوم</button><button id="tPlan" data-v="plan" data-en="Plan">البلان</button><button id="tList" data-v="list" data-en="Lists">القوائم</button><button id="tRep" data-v="rep" data-en="Report">التقرير</button></nav><button id="lang">English</button></div>
+<div class="row top"><nav aria-label="Views"><button id="tToday" data-v="today" data-en="Today">اليوم</button><button id="tPlan" data-v="plan" data-en="Plan">البلان</button><button id="tList" data-v="list" data-en="Lists">القوائم</button><button id="tRep" data-v="rep" data-en="Report">التقرير</button></nav><div class="row"><button id="help"></button><button id="lang">English</button></div></div>
 <h1 id="ttl">بلان الزيارات</h1><p id="sub"></p><div class="segs" id="segs"></div>
 </div></header>
 <div class="note" id="demo"><div class="w"><p data-en="Sample list, for trying the app. Your changes here are saved, but kept apart from your real list.">دي قائمة تجريبية عشان تجرب البرنامج. تعديلاتك هنا بتتحفظ، لكن براها وما بتختلط بقائمتك الحقيقية.</p><button class="p" id="start"></button><button id="resetS" data-en="Reset sample">رجّع التجربة من الأول</button></div></div>
@@ -17,12 +17,14 @@
 <section id="plan" hidden></section>
 <section id="rep" hidden></section>
 <section id="list" hidden>
-<div class="row"><button class="p" id="imp" data-en="Paste a list">الصق قائمة</button><button id="addD" data-en="Add doctor">أضف دكتور</button><button id="addS" data-en="Add place">أضف مكان</button><button id="exp" data-en="Export visits">نزّل الزيارات</button></div>
-<div class="row" style="margin-top:8px"><button id="bkUp" data-en="Back up everything">نسخة احتياطية</button><button id="bkIn" data-en="Restore a backup">استرجع نسخة</button><button id="toS" data-en="Try the sample list">جرّب القائمة التجريبية</button><input type="file" id="bkF" accept=".json,application/json" hidden></div><p class="mut" id="bkT"></p>
+<div id="nextB"></div>
+<div class="acts"><button class="p big" id="imp"><b data-en="Paste a list">الصق قائمة</b><small class="hp" data-en="Add many at once from Excel or Google Sheets.">أضف عدد كبير مرة واحدة من Excel أو Google Sheets.</small></button><button class="big" id="addD"><b data-en="Add doctor">أضف دكتور</b><small class="hp" data-en="One doctor. A new hospital or clinic is saved with them.">دكتور واحد. لو المستشفى جديد بيتحفظ معاه.</small></button><button class="big" id="addS"><b data-en="Add place">أضف مكان</b><small class="hp" data-en="A pharmacy, referral clinic or hospital.">صيدلية أو عيادة تحويل أو مستشفى.</small></button></div>
+<details class="box"><summary data-en="Backup, download and sample list">النسخ الاحتياطي والتنزيل والتجربة</summary><div class="acts"><button class="big" id="bkUp"><b data-en="Back up everything">نسخة احتياطية</b><small class="hp" data-en="Saves a file with all your data. Do it weekly in case the phone is lost.">ملف فيه كل بياناتك. اعمله كل أسبوع عشان لو الموبايل ضاع.</small></button><button class="big" id="bkIn"><b data-en="Restore a backup">استرجع نسخة</b><small class="hp" data-en="Brings back everything from that file, for example on a new phone.">بيرجع كل شي من الملف داك، مثلاً في موبايل جديد.</small></button><button class="big" id="exp"><b data-en="Export visits">نزّل الزيارات</b><small class="hp" data-en="An Excel file of every visit you recorded.">ملف Excel فيه كل الزيارات السجلتها.</small></button><button class="big" id="toS"><b data-en="Try the sample list">جرّب القائمة التجريبية</b><small class="hp" data-en="Practise with made-up doctors. Your own list is not touched.">اتدرب بأسماء ما حقيقية. قائمتك ما بتتأثر.</small></button></div><input type="file" id="bkF" accept=".json,application/json" hidden><p class="mut" id="bkT"></p></details>
+<h2 class="sec" data-en="Look up or change">ابحث أو عدّل</h2>
 <div class="tools"><select id="lk" aria-label="Type"><option value="doctor" data-en="Doctors">الدكاترة</option><option value="hospital" data-en="Hospitals and centres">المستشفيات والمراكز</option><option value="clinic" data-en="Clinics">العيادات</option><option value="pharmacy" data-en="Pharmacies">الصيدليات</option><option value="referral" data-en="Referral clinics">عيادات التحويل</option><option value="visit" data-en="Recorded visits">الزيارات المسجلة</option></select>
 <select id="ls" aria-label="Sort"><option value="old" data-en="Longest unseen first">الأقدم زيارة أول</option><option value="name" data-en="By name">بالاسم</option></select>
 <input id="q" type="search" aria-label="Search" placeholder="ابحث" data-en="Search"></div>
-<div class="row selb" id="selB"></div><p class="mut" id="cnt"></p><div id="rows"></div><button id="more" data-en="Show more">اعرض المزيد</button>
+<p class="hp" id="lh"></p><div class="row selb" id="selB"></div><p class="mut" id="cnt"></p><div id="rows"></div><button id="more" data-en="Show more">اعرض المزيد</button>
 </section></main>
 
 <dialog id="dImp"><form><h2 data-en="Paste a list">الصق قائمة</h2>
@@ -34,10 +36,12 @@
 
 <dialog id="dDoc"><form><h2 data-en="Doctor">الدكتور</h2>
 <label><span data-en="Name">الاسم</span><input id="dn" required></label>
-<div class="g"><label><span data-en="Class">الكلاس</span><select id="dc"><option>A</option><option>B</option><option>C</option></select></label><label><span data-en="Specialty">التخصص</span><input id="dsp"></label></div>
+<div class="g"><label><span data-en="Class">الكلاس</span><select id="dc"><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></label><label><span data-en="Specialty">التخصص</span><input id="dsp"></label></div>
 <label><span data-en="Hospital or clinic">المستشفى أو العيادة</span><input id="dp" list="lp" required></label>
 <div class="g"><label><span data-en="Area">المنطقة</span><input id="da" list="la" required></label><label><span data-en="City">المدينة</span><select id="dci" class="terr" required></select></label></div>
 <p id="dl" class="mut"></p>
+<p class="hp" id="dh" data-en="Save keeps the doctor in your list. Save as visited now also counts a visit today.">"احفظ" بيخلي الدكتور في قائمتك. "احفظ وزرته هسه" بيحسب ليك زيارة الليلة كمان.</p>
+<p class="hp" id="dh2" data-en="The today button changes today’s list only. Delete removes the doctor from everything.">زر اليوم بيغير قائمة الليلة بس. "احذف" بيشيل الدكتور من كل شي.</p>
 <div class="row"><button class="p" type="submit" data-en="Save">احفظ</button><button type="button" id="dv" data-en="Save as visited now">احفظ وزرته هسه</button><button type="button" id="dt" data-en="Add to today">أضفه لليوم</button><button type="button" class="x" data-en="Cancel">إلغاء</button><button type="button" class="del" id="dd" data-en="Delete">احذف</button></div></form></dialog>
 
 <dialog id="dSite"><form><h2 data-en="Place">المكان</h2>
@@ -50,11 +54,14 @@
 <div class="row"><button class="p" type="submit" data-en="Save">احفظ</button><button type="button" id="st" data-en="Add to today">أضفه لليوم</button><button type="button" id="sg" data-en="Use my location">خد موقعي هسه</button><button type="button" class="x" data-en="Cancel">إلغاء</button><button type="button" class="del" id="sd" data-en="Delete">احذف</button></div></form></dialog>
 
 <dialog id="dSet"><form><h2 data-en="Build the plan">اعمل البلان</h2>
-<div class="g"><label><span data-en="Cycle starts">بداية السايكل</span><input type="date" id="cs" required></label><label><span data-en="Cycle length">مدة السايكل</span><select id="cl"><option value="auto" data-en="Automatic, 4 to 6 weeks">تلقائي، 4 إلى 6 أسابيع</option><option value="28" data-en="4 weeks">4 أسابيع</option><option value="35" data-en="5 weeks">5 أسابيع</option><option value="42" data-en="6 weeks">6 أسابيع</option></select></label></div>
+<p class="hp" data-en="The usual settings are already filled in. If they suit you, just press Build plan.">الإعدادات العادية جاهزة. لو مناسباك، اضغط "اعمل البلان" طوالي.</p>
+<div class="g"><label><span data-en="Plan starts">بداية البلان</span><input type="date" id="cs" required></label><label><span data-en="Plan length">مدة البلان</span><select id="cl"><option value="auto" data-en="Automatic, 4 to 6 weeks">تلقائي، 4 إلى 6 أسابيع</option><option value="28" data-en="4 weeks">4 أسابيع</option><option value="35" data-en="5 weeks">5 أسابيع</option><option value="42" data-en="6 weeks">6 أسابيع</option></select></label></div>
+<p class="hp" data-en="Automatic picks the shortest plan that fits everyone.">"تلقائي" بيختار أقصر مدة بتكفي كل الدكاترة.</p>
 <div class="g"><label><span data-en="Most doctors a day">أقصى عدد دكاترة في اليوم</span><input type="number" id="cp" min="1" max="30" required></label><label><span data-en="Total doctor visits a month">مجموع زيارات الدكاترة في الشهر</span><input type="number" id="cm" min="1" max="930"></label><label><span data-en="Pharmacies a day">صيدليات في اليوم</span><input type="number" id="cpp" min="0" max="30" required></label><label><span data-en="Referral clinics a day">عيادات تحويل في اليوم</span><input type="number" id="crp" min="0" max="10" required></label></div>
-<div class="g"><label><span data-en="Class A visits a month">زيارات كلاس A في الشهر</span><input type="number" id="fA" min="0" max="12" required></label><label><span data-en="Class B visits a month">زيارات كلاس B في الشهر</span><input type="number" id="fB" min="0" max="12" required></label><label><span data-en="Class C visits a cycle">زيارات كلاس C في السايكل</span><input type="number" id="fC" min="0" max="12" required></label></div>
+<p class="hp" data-en="The monthly total is worked out for you. Lower it only if you want fewer visits. Referral clinics are on top of the doctors.">المجموع في الشهر بيتحسب براه. قلله بس لو داير زيارات أقل. عيادات التحويل زيادة على الدكاترة.</p>
+<div class="g"><label><span data-en="Class A visits a month">زيارات كلاس A في الشهر</span><input type="number" id="fA" min="0" max="12" required></label><label><span data-en="Class B visits a month">زيارات كلاس B في الشهر</span><input type="number" id="fB" min="0" max="12" required></label><label><span data-en="Class C visits a plan">زيارات كلاس C في البلان</span><input type="number" id="fC" min="0" max="12" required></label></div>
 <div><p data-en="Days off">أيام الإجازة</p><div class="wk" id="wk"></div></div>
-<p id="cap" role="status"></p>
+<p class="hp" data-en="What these settings give you:">النتيجة حسب إعداداتك:</p><p id="cap" role="status"></p>
 <div class="row"><button class="p" type="submit" data-en="Build plan">اعمل البلان</button><button type="button" class="x" data-en="Cancel">إلغاء</button></div></form></dialog>
 
 <dialog id="dVis"><form><h2 data-en="Recorded visit">زيارة مسجلة</h2><p id="vn"></p>

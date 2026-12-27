@@ -53,4 +53,13 @@ textarea{min-height:170px}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:22px;min-height:22px;flex:none}
 @page{size:A4;margin:14mm}
 @media print{.form{margin:0;max-width:none}.form table{min-width:0}.paper.form th,.paper.form td{height:22px;padding:2px 5px}.paper.form h3{margin:12px 0 3px}header,.note,.np{display:none!important}.w{max-width:none;padding:0}main{padding:0}.paper{margin:0;font-size:12px}.paper h2{font-size:20px}.paper h3{font-size:14px;margin:16px 0 6px}.facts{grid-template-columns:repeat(6,1fr)}.facts b{font-size:18px}.paper table{font-size:11px}.paper .mut{font-size:inherit}.sign{margin-top:36px}.paper th,.paper td{padding:5px}.log{min-width:0}.tw{overflow:visible}tr,.sign,.facts{break-inside:avoid}h3{break-after:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+.hp{color:var(--mut);font-size:14px;font-weight:400}.nohelp .hp{display:none}.hp b{color:var(--ink);font-weight:600}
+.big{flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:start;gap:2px;padding-block:10px}.big b{font-weight:600}.big.p small{color:#e6ecff}.nohelp .big{justify-content:center}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.sec{font-size:21px;margin:26px 0 4px}.sec+.hp{margin-bottom:14px}.sec+div{margin-top:12px}
+.now{color:var(--hot);font-weight:600;font-size:14px}.go>p+.hp{margin-top:4px}.also{border-top:1px solid var(--line);margin-top:14px;padding-top:12px;display:grid;gap:8px;justify-items:start}
+.how{margin-block:14px}.how ul,.how ol{margin:4px 0 0;padding-inline-start:20px}
+.steps{padding-inline-start:24px;display:grid;gap:12px;margin-block:12px}.steps .mut{display:block}.steps li:not(.on):not(.ok) b{color:var(--mut)}.steps .on b{color:var(--blue)}
+.box{border:1.5px solid var(--line);border-radius:10px;padding:4px 14px 10px;margin-top:10px}.box summary{min-height:36px;padding-top:6px;font-weight:600;color:var(--blue);cursor:pointer}
+.g label:has(#dc,#rT){grid-column:1/-1}.stop{scroll-margin-top:12px}.near h2{font-size:19px}
 .near{background:var(--soft);border-radius:12px;padding:14px;margin-block:12px 22px}.near p{margin-top:10px}
