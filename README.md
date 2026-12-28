@@ -21,6 +21,8 @@ The app opens with a sample list of invented doctors and three weeks of visits. 
 
 No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** to build it while working.
 
+**Plan and grow.** Until the full plan is built, **Today** suggests one area each working morning: who is due there (A and B about every 15 days, C once a month) and how many new doctors there is room for. Other areas are one tap away. When the list can fill most of a month, the app offers **Build the full plan**.
+
 ## Every day
 
 - **Do this now**, at the top of **Today**, always gives the next step: where to go, who to tick, what is missing, then the report. Missed visits are worked into the plan the next time it is opened in the morning. New doctors, unplanned visits and class changes update it straight away, and each doctor shows the date of the next visit.
