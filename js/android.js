@@ -28,7 +28,10 @@ const show=()=>{let v={};try{v=JSON.parse(Android.version())}catch{}const w=v.at
   // the button and its answer are in Settings; the strip at the top shows only when a version is ready
   document.getElementById('upN').hidden=!v.ready;document.getElementById('upS').textContent=v.ready?L('في نسخة جديدة جاهزة.','A new version is ready.'):{busy:L('بنشيك…','Checking…'),same:L('عندك آخر نسخة.','You have the latest version.'),fail:L('ما قدرنا نشيك. اتأكد من النت.','Could not check. Is the phone online?'),bad:L('آخر تحديث فيه مشكلة، فرجعنا للنسخة القبله.','The last update did not work, so the version before it is in use.')}[st]||(d?L('آخر تحديث: ','Last updated: ')+d:'');
   b.textContent=v.ready?L('افتحها','Open it'):L('شيك','Check');b.className=v.ready?'p':'';b.onclick=()=>{if(v.ready)return Android.apply();st='busy';show();Android.check()}};
-window.repUpd=s=>{st=s;show()};window.repFoot=show;show();document.addEventListener('visibilitychange',()=>document.hidden||show());new MutationObserver(show).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})}
+window.repUpd=s=>{st=s;show()};window.repFoot=show;show();
+// the app itself looks at most once an hour, so the page also asks: on opening, on coming back to it, and every 10 minutes
+let lookAt=0;const look=()=>{if(!document.hidden&&Date.now()-lookAt>12e4){lookAt=Date.now();Android.check()}};
+setTimeout(look,4000);setInterval(()=>Date.now()-lookAt>6e5&&look(),6e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden){show();look()}});new MutationObserver(show).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})}
 let evL='';window.repEvents=l=>{const j=JSON.stringify(l);if(j!=evL){evL=j;Android.remind(j,l.length>0)}};
 window.repBack=()=>{const d=[...document.querySelectorAll('dialog[open]')].pop();if(d){d.close();return 1}if(document.getElementById('today').hidden){document.getElementById('tToday').click();return 1}return 0};
 }

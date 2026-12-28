@@ -272,8 +272,12 @@ function upShow(){if(window.Android)return;const w=$('upW').hidden?'':$('upT').t
   $('upS').textContent={busy:L('بنشيك…','Checking…'),same:L('عندك آخر نسخة.','You have the latest version.'),new:L('في نسخة جديدة جاهزة.','A new version is ready.'),fail:L('ما قدرنا نشيك. اتأكد من النت.','Could not check. Are you online?'),file:L('إنت فاتح الملف من الجهاز، فما في تحديث. التحديث للموقع بس.','This page was opened from a file. Updates are only for the website.')}[upSt]||w}
 async function upCheck(quiet){if(window.Android||upSt=='new'||upSt=='busy')return;if(!location.protocol.startsWith('http')){if(!quiet){upSt='file';upShow()}return}
   const was=upSt;upAt=Date.now();if(!quiet){upSt='busy';upShow()}
-  try{const h=await fetch('./',{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(20000)}),t=Date.parse(h.headers.get('Last-Modified'));if(!h.ok||!t)throw 0;upSt=t>Date.parse(document.lastModified)+1000?'new':quiet?was:'same'}catch{upSt=quiet?was:'fail'}upShow()}
-if(!window.Android){$('upC').onclick=()=>upSt=='new'?location.reload():upCheck();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-upAt>18e5)upCheck(true)})}
+  try{const h=await fetch('./?v='+Date.now(),{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(20000)}),t=Date.parse(h.headers.get('Last-Modified'));if(!h.ok||!t)throw 0;upSt=t>Date.parse(document.lastModified)+1000?'new':quiet?was:'same'}catch{upSt=quiet?was:'fail'}upShow()}
+if(!window.Android){$('upC').onclick=()=>upSt=='new'?location.reload():upCheck();setTimeout(()=>upCheck(true),4000);setInterval(()=>!document.hidden&&Date.now()-upAt>6e5&&upCheck(true),6e4);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-upAt>12e4)upCheck(true)})}
+// the strip says a version is ready (website or Android): ask once, never on top of a window that is being filled in. "Later" keeps the strip, and it asks again the next time the app is opened
+let upAsked=false;
+setInterval(()=>{if(!upAsked&&!$('upN').hidden&&!document.hidden&&!document.querySelector('dialog[open]')){upAsked=true;open('dUp')}},1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){upAsked=false;$('dUp').close()}});
 
 /* ---- render ---- */
 function render(){
@@ -661,7 +665,7 @@ document.querySelectorAll('dialog form').forEach(f=>{const h=f.querySelector('h2
 // the calendar beside the date: a tap anywhere on it opens the phone's own date picker
 $('dayC').addEventListener('click',e=>{if(e.target.id=='dayP')try{e.target.showPicker()}catch{}});
 $('dayC').addEventListener('change',e=>{const v=e.target.value;if(!/^\d{4}-\d\d-\d\d$/.test(v))return;day=v;render();scrollTo(0,0)});
-$('upO').onclick=()=>$('upC').click();
+$('upO').onclick=()=>$('upC').click();$('dUp').querySelector('form').onsubmit=e=>{e.preventDefault();$('dUp').close();$('upC').click()};
 $('dMenu').querySelector('form').onsubmit=e=>e.preventDefault();
 $('lang').onclick=()=>{lang=lang=='ar'?'en':'ar';try{localStorage.repLang=lang}catch{}render()};
 document.querySelectorAll('dialog .x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
