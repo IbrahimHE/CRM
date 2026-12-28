@@ -26,7 +26,7 @@ function fit(c,from,x){let best=null;for(let len=c.len;;len++){const dates=workD
   if(!best||short(r)<short(best.r))best={r,len};if(!c.auto||!short(r)||len>=MAXL)return best}}
 const terrI=c=>{const t=terr(nm(c));return t?String(TERR.indexOf(t)):''};
 const DEF=()=>({start:today(),auto:true,len:MINL,month:0,per:8,pper:4,rper:2,freq:{A:2,B:2,C:1},off:[5]});
-const blank=()=>({doctors:{},sites:{},plan:null,settings:DEF(),visits:{},units:{},report:{}});
+const blank=()=>({doctors:{},sites:{},plan:null,settings:DEF(),visits:{},units:{},events:{},report:{}});
 const gps='geolocation'in navigator&&isSecureContext;
 let S=blank(),mode='demo',view='today',day=today(),lim=60,seen=today();
 
@@ -38,7 +38,8 @@ function demo(){
   for(const[ca,ce,ars]of AR)for(const a of ars){const z={area:a,city:[ca,ce]};
     [['hospital','مستشفى ','Hospital'],['clinic','مجمع عيادات ','Clinics'],['hospital','مركز ','Medical Centre']].forEach(([k,x,y],i)=>{const id='s'+n+'_'+i;s.sites[id]={kind:k,name:[x+a[0],a[1]+' '+y],...z};pl.push(id)});
     for(let i=0;i<3;i++)s.sites['r'+n+'_'+i]={kind:'referral',name:['عيادة تحويل '+a[0]+' '+(i+1),a[1]+' Referral Clinic '+(i+1)],...z};
-    for(let i=0;i<16+(n<4);i++)s.sites['p'+n+'_'+i]={kind:'pharmacy',name:['صيدلية '+a[0]+' '+(i+1),a[1]+' Pharmacy '+(i+1)],...z};n++}
+    for(let i=0;i<16+(n<4);i++)s.sites['p'+n+'_'+i]={kind:'pharmacy',name:['صيدلية '+a[0]+' '+(i+1),a[1]+' Pharmacy '+(i+1)],...z,cls:'ABCC'[i%4]};
+    s.sites['c'+n]={kind:'pharmacy',name:['صيدلية مستشفى '+a[0],a[1]+' Hospital Pharmacy'],...z,of:'s'+n+'_0',cls:'A'};n++}
   for(let i=0;i<150;i++){const f=F[i%13],g=G[i%11];s.doctors['d'+i]={name:['د. '+f[0]+' '+g[0],'Dr '+f[1]+' '+g[1]],cls:i%12==0?'A':i%5==1?'B':'C',spec:P[i%4],site:pl[(i*7)%18]}}
   s.settings.start=add(today(),-20);
   const flat=o=>Object.fromEntries(Object.entries(o).map(([k,x])=>[k,{...x,area:nm(x.area),city:nm(x.city)}]));
@@ -48,6 +49,7 @@ function demo(){
     if(s.doctors[id]){v.prod='Product '+(k%4+1);if(k%3==0)v.rem='Product '+(k%4+2);if(k%11==0)v.note='Asked for samples'}
     else if(s.sites[id].kind=='pharmacy'){if(k%2)v.order=(k%5+1)*10+' boxes';if(k%7==0)v.note='Prefers credit'}})}
   Object.keys(r.days).filter(d=>d<today()).forEach((d,i)=>{if(i%2==0)s.units['u'+i]={date:d,name:'Sur - Unit '+(i%3+1),hosp:nm(s.sites[pl[i%18]].name),reg:'1',med:'2',ho:'',msg:'Product '+(i%4+1)}});
+  s.events={e1:{kind:'event',title:'Product presentation',date:add(today(),2),time:'11:00',who:'s0_0',made:''},e2:{kind:'rem',title:'',date:add(today(),1),who:'d7',made:''}};
   s.report={name:'Sample Rep',company:'Sample Company'};
   return s}
 const info=r=>({need:r.need,cap:r.cap,cut:r.cut,left:r.left,pleft:r.pleft,rshort:r.rshort});
@@ -67,7 +69,7 @@ function load(raw){ // throws on anything that is not our data
   const r=JSON.parse(raw),ob=x=>x&&typeof x=='object'&&!Array.isArray(x);
   if(!ob(r)||!ob(r.doctors)||!ob(r.sites)||!ob(r.visits))throw Error('not planner data');
   for(const d of Object.values(r.doctors))if(!/^[ABC]$/.test(d.cls))d.cls='C';
-  return{doctors:r.doctors,sites:r.sites,visits:r.visits,units:ob(r.units)?r.units:{},report:ob(r.report)?r.report:{},plan:ob(r.plan)&&ob(r.plan.days)?r.plan:null,settings:{...DEF(),...r.settings}}}
+  return{doctors:r.doctors,sites:r.sites,visits:r.visits,units:ob(r.units)?r.units:{},events:ob(r.events)?r.events:{},report:ob(r.report)?r.report:{},plan:ob(r.plan)&&ob(r.plan.days)?r.plan:null,settings:{...DEF(),...r.settings}}}
 const kept=k=>{try{return localStorage[k]||null}catch{return null}},keep=(k,v)=>{try{v==null?delete localStorage[k]:localStorage[k]=v}catch{}};
 // opens the real list or the sample: the one asked for, else the one used last, else the sample when there is no real list
 function connect(m){
@@ -96,22 +98,38 @@ const has=(d,id)=>S.visits[d.slice(0,7)]?.[d+'_'+id];
 const place=s=>[nm(s.area),nm(s.city)].filter(Boolean).join(L('، ',', '));
 const KIND=()=>({hospital:L('مستشفى أو مركز','Hospital or centre'),clinic:L('عيادة','Clinic'),pharmacy:L('صيدلية','Pharmacy'),referral:L('عيادة تحويل','Referral clinic')});
 const flatSites=()=>Object.fromEntries(Object.entries(S.sites).map(([k,x])=>[k,{...x,area:nm(x.area),city:nm(x.city)}]));
+// pharmacies: one that belongs to a hospital, centre or clinic is shown with that place, the others stand alone
+const par=i=>{const o=S.sites[i]?.of;return o&&S.sites[o]?o:null},phOf=s=>Object.keys(S.sites).filter(i=>S.sites[i].kind=='pharmacy'&&S.sites[i].of==s);
+const solo=i=>{const p=par(i);return!p||!Object.values(S.doctors).some(d=>d.site==p)};
+let stC=null;const phDue=i=>{const{done,last}=stC||stats();return(done[i]||0)<phNeed(S.sites[i])&&(!last[i]||D0(today())-D0(last[i])>=7)};
+// WhatsApp needs the number with the country code; local Sudanese numbers get 249
+function waN(t){let n=String(t??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).trim(),p=n.startsWith('+');n=n.replace(/\D/g,'');if(!p){if(n.startsWith('00'))n=n.slice(2);else if(/^0\d{9}$/.test(n))n='249'+n.slice(1);else if(/^[19]\d{8}$/.test(n))n='249'+n}return n.length>=10&&n.length<=15&&n[0]!='0'?n:''}
+const waA=x=>{const n=waN(x?.tel);return n?`<a class="btn wa" href="https://wa.me/${n}" target="_blank" rel="noopener">${L('واتساب','WhatsApp')}${x.who?' · '+esc(x.who):''}</a>`:''};
+// events and reminders. "Come back Monday" closes by itself when that doctor is visited on or after the day
+const evOpen=e=>!e.done&&!(e.kind=='rem'&&S.doctors[e.who]&&all().some(([k,v])=>k.slice(11)==e.who&&k.slice(0,10)>=e.date&&(v.at||'')>(e.made||'')));
+const evs=f=>Object.entries(S.events).filter(([,e])=>evOpen(e)&&f(e)).sort((a,b)=>(a[1].date+(a[1].time||'')).localeCompare(b[1].date+(b[1].time||'')));
+const whoN=i=>nm((S.doctors[i]||S.sites[i])?.name),evT=e=>e.title||L('ارجع لـ ','Go back to ')+(whoN(e.who)||L('دكتور','a doctor'));
+const promised=(i,from)=>evs(e=>e.who==i&&S.doctors[i]&&e.date>=from).map(x=>x[1].date);
 function stops(d){const x=S.plan?.days?.[d]||{d:[],p:[]},ds=[...x.d],ps=[...x.p,...x.r||[]];
   for(const k in S.visits[d.slice(0,7)]||{}){if(!k.startsWith(d))continue;const id=k.slice(11);if(S.doctors[id]&&!ds.includes(id))ds.push(id);if(S.sites[id]&&!ps.includes(id))ps.push(id)}
+  const ev=evs(e=>e.date==d&&(S.doctors[e.who]||S.sites[e.who])).map(x=>x[1].who);for(const i of ev){const l=S.doctors[i]?ds:['pharmacy','referral'].includes(S.sites[i].kind)?ps:null;if(l&&!l.includes(i))l.push(i)}
   const g={};for(const id of ds){const o=S.doctors[id];if(o&&S.sites[o.site])(g[o.site]??={id:o.site,docs:[]}).docs.push(id)}
   // a referral clinic is visited itself and may also have doctors of ours in it
-  for(const id of ps)if(S.sites[id])S.sites[id].kind=='referral'?(g[id]??={id,docs:[]}).rf=1:g[id]={id,docs:[],ph:1};
+  for(const i of ev)if(S.sites[i]&&S.sites[i].kind!='pharmacy')g[i]??={id:i,docs:[]};
+  for(const id of ps)if(S.sites[id]?.kind=='referral')(g[id]??={id,docs:[]}).rf=1;
+  for(const x of Object.values(g))x.cp=phOf(x.id);
+  for(const id of ps)if(S.sites[id]&&S.sites[id].kind!='referral'&&!g[par(id)])g[id]={id,docs:[],ph:1};
   for(const x of Object.values(g))x.docs.sort((a,b)=>S.doctors[a].cls.localeCompare(S.doctors[b].cls));
   const l=Object.values(g),ak=x=>nm(S.sites[x.id].city)+nm(S.sites[x.id].area),out=[];
   // stops already started come first in the order they happened
-  const at=x=>[has(d,'@'+x.id),(x.ph||x.rf)&&has(d,x.id),...x.docs.map(i=>has(d,i))].filter(Boolean).map(v=>v.at||'').sort()[0];
+  const at=x=>[has(d,'@'+x.id),(x.ph||x.rf)&&has(d,x.id),...[...x.docs,...x.cp||[]].map(i=>has(d,i))].filter(Boolean).map(v=>v.at||'').sort()[0];
   for(const x of l)x.on=at(x);out.push(...l.filter(x=>x.on!=null).sort((a,b)=>a.on.localeCompare(b.on)));l.splice(0,l.length,...l.filter(x=>x.on==null));
   // then keep one area together, nearest known location next; the first stop is the closest to where the day starts
   while(l.length){const p=out.at(-1);l.sort((a,b)=>{if(!p){const f=z=>from0&&d==today()&&hasLoc(S.sites[z.id])?km(from0,S.sites[z.id]):1e4;return!a.ph-!b.ph?!b.ph-!a.ph:f(a)-f(b)||b.docs.length-a.docs.length}const f=z=>{const s=S.sites[z.id],t=S.sites[p.id];return(ak(z)==ak(p)?0:1e3)+(hasLoc(s)&&hasLoc(t)?km(s,t):z.ph?60:50)};return f(a)-f(b)});out.push(l.shift())}
   return out}
 // the next planned visit to a doctor, after day ex; and the same in words, or why there is none
 const inPlan=()=>S.plan&&today()>=S.plan.start&&today()<add(S.plan.start,S.plan.len),sday=d=>fmt(dt(d),{weekday:'short',day:'numeric',month:'short'});
-const nextV=(i,ex='')=>Object.keys(S.plan?.days||{}).filter(d=>d>=today()&&d>ex&&!has(d,i)&&S.plan.days[d].d.includes(i)).sort()[0];
+const nextV=(i,ex='')=>[...Object.keys(S.plan?.days||{}).filter(d=>S.plan.days[d].d.includes(i)),...promised(i,today())].filter(d=>d>=today()&&d>ex&&!has(d,i)).sort()[0];
 function nextT(i,ex,only){const n=nextV(i,ex);if(n)return L('الزيارة الجاية ','next visit ')+sday(n);if(only||!inPlan()||!S.doctors[i])return'';
   const f=FR()[S.doctors[i].cls]||0,k=stats().done[i]||0;
   return k>=f?L('زياراته في البلان ده كملت','all visits in this plan done'):missed()?L('الزيارة الجاية لسه ما اتحددت، اضغط "وزّع الباقي"','next visit not set yet, press Rearrange the days left'):L('ما فضل يوم مناسب ليه في البلان ده','no suitable day left in this plan')}
@@ -127,7 +145,7 @@ function missed(){const c=S.plan,t=today(),n={};if(!c)return 0;const from=c.sinc
 
 /* ---- the morning: move missed visits by itself, then say where to go ---- */
 let from0=null;
-const sig=()=>{let h=0;for(const c of Object.keys(S.doctors).sort().map(i=>i+S.doctors[i].cls+S.doctors[i].site).concat(Object.keys(S.sites).filter(i=>S.sites[i].kind=='referral').sort()).join())h=(h*31+c.charCodeAt(0))|0;return h};
+const sig=()=>{let h=0;for(const c of Object.keys(S.doctors).sort().map(i=>i+S.doctors[i].cls+S.doctors[i].site).concat(Object.keys(S.sites).filter(i=>S.sites[i].kind=='referral').sort(),Object.keys(S.sites).filter(i=>S.sites[i].kind=='pharmacy'&&(S.sites[i].cls=='A'||par(i))).map(i=>i+(S.sites[i].cls||'')+(par(i)||'')).sort()).join())h=(h*31+c.charCodeAt(0))|0;return h};
 // a visit that was not on that day's list means later visits to that doctor should move
 const extra=()=>all().some(([k])=>{const d=k.slice(0,10),i=k.slice(11);return S.doctors[i]&&d>=S.plan.since&&d<today()&&!S.plan.days[d]?.d.includes(i)});
 function morning(){const t=today(),mk=mode=='demo'?'repMorningS':'repMorning';
@@ -138,7 +156,7 @@ function morning(){const t=today(),mk=mode=='demo'?'repMorningS':'repMorning';
   else tell(L(`${n} زيارة فاتت، وزعناها على باقي البلان. لو كنت زرتهم ونسيت التيك، ارجع لليوم داك واعمل التيك، وبعدها "وزّع الباقي من جديد" من البلان.`,`${n} missed visits were moved into the rest of the plan. If you did make them and forgot to tick, go back to that day, tick them, then press Rearrange the days left in Plan.`))}
 const dest=x=>hasLoc(x)?x.lat+','+x.lng:nm(x.name)+' '+place(x),maps='https://www.google.com/maps/dir/?api=1&destination=';
 // the card at the top of Today: always one thing to do now, worked out from what has been ticked so far
-const waiting=s=>(s.ph||s.rf)&&!has(day,s.id)?[s.id,...s.docs.filter(i=>!has(day,i))]:s.docs.filter(i=>!has(day,i));
+const waiting=s=>(s.ph||s.rf)&&!has(day,s.id)?[s.id,...s.docs.filter(i=>!has(day,i))]:[...s.docs.filter(i=>!has(day,i)),...(s.cp||[]).filter(i=>!has(day,i)&&phDue(i))];
 function goH(st){
   const left=st.filter(s=>s.on==null),nx=left[0],at=st.filter(s=>has(day,'@'+s.id)).at(-1),now=`<p class="now">${L('اعمل ده هسه','Do this now')}</p>`;
   const np=st.flatMap(s=>s.docs).filter(i=>has(day,i)&&!has(day,i).prod),prod=np.length?`<div class="also"><p>${L(`لسه ما كتبت المنتج الرئيسي لـ ${np.length} من الدكاترة الزرتهم. فورم الشركة محتاجه.`,`The main product is not written yet for ${np.length} of the doctors you met. The company form needs it.`)}</p><button data-a="edit" data-i="${esc(day+'_'+np[0])}">${L('اكتبه لـ ','Write it for ')}${esc(nm(S.doctors[np[0]].name))}</button></div>`:'';
@@ -146,7 +164,7 @@ function goH(st){
     return`<div class="go">${now}<h2>${L('إنت في ','You are at ')}${esc(nm(S.sites[at.id].name))}</h2><p>${at.ph?L('علّم على الصيدلية بعد ما تزورها.','Tick the pharmacy once you have visited it.'):L(`علّم على كل زول قابلته. باقي ${w.length} هنا.`,`Tick everyone you meet. ${w.length} left here.`)}</p>${hp(at.ph?'':S.plan?.since?L('الدكتور ما موجود؟ خلي المربع فاضي، والبرنامج بيحوله ليوم تاني براه.','Doctor not there? Leave the box empty. The app moves the visit to another day by itself.'):L('الدكتور ما موجود؟ خلي المربع فاضي، وبكرة البرنامج بيعرض عليك تحوله ليوم تاني.','Doctor not there? Leave the box empty. Tomorrow the app offers to move the visit to another day.'))}
     <div class="row"><button class="p" data-a="show" data-i="${esc(at.id)}">${L('وريني القائمة هنا','Show the list here')}</button></div>${x?`<div class="also"><p>${L('لما تخلص، المكان الجاي: ','When you finish, next is ')}<b>${esc(nm(x.name))}</b></p><a class="btn" href="${esc(maps+encodeURIComponent(dest(x)))}" target="_blank" rel="noopener">${L('الطريق للمكان الجاي','Directions to next place')}</a></div>`:''}${prod}</div>`}
   if(!nx){const un=st.flatMap(waiting).length;return`<div class="go">${now}<h2>${L('وصلت كل أماكن اليوم','You have reached every place today')}</h2><p>${un?L(`في ${un} ما علّمت عليهم. لو زرتهم علّم عليهم تحت.`,`${un} are not ticked. If you did visit them, tick them below.`):L('كل زيارات اليوم اتسجلت.','Every visit today is recorded.')} ${L('بعدها جهّز تقرير اليوم.','Then prepare today’s report.')}</p><div class="row"><button class="p" data-a="rep">${L('افتح تقرير اليوم','Open today’s report')}</button></div>${prod}</div>`}
-  const ars=[...new Set(left.filter(s=>!s.ph).map(s=>nm(S.sites[s.id].area)))],ds=left.flatMap(s=>s.docs),a=ds.filter(i=>S.doctors[i].cls=='A').length,ph=left.filter(s=>s.ph).length,rf=left.filter(s=>s.rf).length,x=S.sites[nx.id],begun=left.length<st.length;
+  const ars=[...new Set(left.filter(s=>!s.ph).map(s=>nm(S.sites[s.id].area)))],ds=left.flatMap(s=>s.docs),a=ds.filter(i=>S.doctors[i].cls=='A').length,ph=left.filter(s=>s.ph).length+left.flatMap(s=>s.cp||[]).filter(phDue).length,rf=left.filter(s=>s.rf).length,x=S.sites[nx.id],begun=left.length<st.length;
   const r=left.map(s=>S.sites[s.id]).filter(hasLoc).slice(0,10),route=r.length>1&&maps+encodeURIComponent(dest(r.at(-1)))+'&waypoints='+encodeURIComponent(r.slice(0,-1).map(dest).join('|'));
   return`<div class="go">${now}<h2>${begun?L('امشي للمكان الجاي: ','Go to the next place: '):L('ابدأ بـ ','Start at ')}${esc(nm(x.name))}</h2><p class="mut">${esc(nm(x.area))}${nx.docs.length?' · '+esc(nx.docs.map(i=>nm(S.doctors[i].name)).join(L('، ',', '))):''}</p>
   ${hp(L('اضغط "الطريق" عشان الخريطة توصلك. لما تصل اضغط "وصلت".','Press Directions and the map takes you there. When you arrive, press I’m here.'))}
@@ -167,9 +185,10 @@ function render(){
   $('demo').hidden=mode!='demo';$('toS').hidden=mode=='demo';$('start').textContent=kept('repData')?L('ارجع لقائمتي','Back to my list'):L('ابدأ بقائمتي','Start with my list');
   for(const v of['today','plan','list','rep'])$(v).hidden=v!=view;
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v==view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  $('segs').innerHTML='';({today:rToday,plan:rPlan,list:rList,rep:rRep})[view]()}
+  stC=stats();try{pushEv()}catch{}
+  $('segs').innerHTML='';({today:rToday,plan:rPlan,list:rList,rep:rRep})[view]();stC=null}
 function rToday(){
-  const st=stops(day),ds=st.flatMap(s=>s.docs),dn=ds.filter(i=>has(day,i)).length,ps=st.filter(s=>s.ph),pd=ps.filter(s=>has(day,s.id)).length,rs=st.filter(s=>s.rf),rd=rs.filter(s=>has(day,s.id)).length,{done,last}=stats();
+  const st=stops(day),ds=st.flatMap(s=>s.docs),dn=ds.filter(i=>has(day,i)).length,ps=st.flatMap(s=>s.ph?[s.id]:(s.cp||[]).filter(i=>has(day,i)||phDue(i))),pd=ps.filter(i=>has(day,i)).length,rs=st.filter(s=>s.rf),rd=rs.filter(s=>has(day,s.id)).length,{done,last}=stats();
   $('ttl').textContent=fmt(dt(day),{weekday:'long',day:'numeric',month:'long'});
   const ars=[...new Set(st.filter(s=>!s.ph).map(s=>nm(S.sites[s.id].area)))],cs=[...new Set(st.map(s=>nm(S.sites[s.id].city)))].filter(Boolean);
   $('sub').textContent=st.length?[cs.join(L('، ',', ')),ars.join(L('، ',', '))].filter(Boolean).join(': ')+'. '+L(`زرت ${dn} من ${ds.length} دكاترة و${rd} من ${rs.length} عيادات تحويل و${pd} من ${ps.length} صيدليات`,`${dn} of ${ds.length} doctors, ${rd} of ${rs.length} referral clinics and ${pd} of ${ps.length} pharmacies visited`):'';
@@ -179,6 +198,7 @@ function rToday(){
   if(bkDue()&&day==t)h+=`<div class="warn"><p>${L('بياناتك محفوظة في الموبايل ده بس. نزّل نسخة احتياطية كل أسبوع.','Your data is only on this phone. Save a backup every week.')}</p><button data-a="bk" style="margin-top:8px">${L('نسخة احتياطية','Back up')}</button></div>`;
   if(ended&&day==t)h+=`<div class="warn"><p>${L('البلان انتهى. ابدأ بلان جديد.','This plan has ended. Start a new one.')}</p><button data-a="set" style="margin-top:8px">${L('بلان جديد','New plan')}</button></div>`;
   else if(miss&&day==t)h+=`<div class="warn"><p>${L(`في ${miss} زيارة فاتت من الأيام السابقة. وزّعها على باقي البلان.`,`${miss} earlier visits were missed. Spread them over the rest of the plan.`)}</p><button data-a="re" style="margin-top:8px">${L('وزّع الباقي','Rearrange the days left')}</button></div>`;
+  if(!isEmpty(S))h+=evH();
   if(day!=t&&st.length)h+=hp(day<t?L('ده يوم فات. لو زرت زول ونسيت تعلّم عليه، علّم عليه هنا وبيتحسب.','This day is past. If you visited someone and forgot to tick, tick them here and it counts.'):L('ده البلان ليوم جاي. ممكن يتغير حسب زياراتك قبله.','This is the plan for a coming day. It can change with the visits you make before it.'));
   if(day==t&&st.length)h+=goH(st);
   if(day==t&&!isEmpty(S))h+=nearH();
@@ -187,12 +207,18 @@ function rToday(){
   if(!st.length)h+=`<div class="empty"><h2>${isEmpty(S)?L('ابدأ بقائمة الدكاترة','Start with your doctors'):!S.plan?L('قائمتك جاهزة للبلان','Your list is ready to plan'):L('ما في زيارات في اليوم ده','No visits on this day')}</h2>${day==t?nextH():''}${isEmpty(S)?`<button class="p" data-a="imp">${L('الصق قائمة','Paste a list')}</button>${gps?`<button data-a="newp">${L('ما عندي قائمة، ابدأ من المكان الأنا فيه','No list yet, start from where I am')}</button>`:''}`:!S.plan?`<button class="p" data-a="set">${L('اعمل البلان','Build the plan')}</button>`:''}</div>`;
   h+='<div>'+st.map(s=>{const x=S.sites[s.id],ar=has(day,'@'+s.id),freq=FR();
     const dir=maps+encodeURIComponent(dest(x));
-    const line=(id,name,sub,c)=>{const v=has(day,id),ed=S.doctors[id]?`<button class="q" data-a="edit" data-i="${esc(id)}">${L('عدّل','Edit')}</button>`:'';return`<div class="v"><label><input type="checkbox" data-a="tick" data-i="${esc(id)}" ${v?'checked':''}><span style="flex:1">${esc(name)}<small>${esc(sub)}</small>${v?.note?`<small>${esc(v.note)}</small>`:''}</span></label>${v?`<button class="q" data-a="note" data-i="${esc(id)}">${L('التفاصيل','Details')}</button>`:''}${ed}${c?`<span class="c ${c}">${c}</span>`:''}</div>`};
-    return`<div class="stop ${ar?'here':''} ${s.ph?'ph':''}" data-s="${esc(s.id)}"><h3>${esc(nm(x.name))}</h3><p class="mut">${esc(place(x))}${ar?' · '+L('وصلت ','Arrived ')+esc(ar.at.slice(11,16)):''}</p>${s.ph?line(s.id,L('زرت الصيدلية','Pharmacy visited'),done[s.id]?L('اتزارت في البلان ده','Seen in this plan'):L('أول زيارة في البلان','First visit in this plan')):(s.rf?line(s.id,L('زرت عيادة التحويل','Referral clinic visited'),L(`${done[s.id]||0} زيارات في البلان ده`,`${done[s.id]||0} visits in this plan`)):'')+s.docs.map(i=>{const d=S.doctors[i];return line(i,nm(d.name),[nm(d.spec),L(`${done[i]||0} من ${freq[d.cls]} زيارات`,`${done[i]||0} of ${freq[d.cls]} visits`),has(day,i)?'':last[i]?L('آخر زيارة ','last seen ')+fmt(dt(last[i]),{day:'numeric',month:'short'}):L('ما اتزار قبل كده','never visited'),nextT(i,day,!has(day,i))].filter(Boolean).join(' · '),d.cls)}).join('')}
-    <div class="row"><button class="${ar?'':'p'}" data-a="arr" data-i="${esc(s.id)}">${ar?L('ألغي الوصول','Undo arrival'):L('وصلت','I’m here')}</button>${s.ph?'':`<button data-a="adoc" data-i="${esc(s.id)}">${L('أضف دكتور هنا','Add doctor here')}</button>`}<button data-a="loc" data-i="${esc(s.id)}">${hasLoc(x)?L('عدّل اللوكيشن','Edit location'):L('سجّل اللوكيشن','Save location')}</button><a class="btn" style="border-color:transparent" href="${esc(dir)}" target="_blank" rel="noopener">${L('الطريق','Directions')}</a></div></div>`}).join('')+'</div>';
+    const line=(id,name,sub,c)=>{const v=has(day,id),ed=S.doctors[id]||par(id)?`<button class="q" data-a="edit" data-i="${esc(id)}">${L('عدّل','Edit')}</button>`:'';return`<div class="v"><label><input type="checkbox" data-a="tick" data-i="${esc(id)}" ${v?'checked':''}><span style="flex:1">${esc(name)}<small>${esc(sub)}</small>${v?.note?`<small>${esc(v.note)}</small>`:''}${v?.prod?`<small>${esc([v.prod,remT(v)].filter(Boolean).join(L('، ',', ')))}</small>`:''}</span></label>${v?`<button class="q" data-a="note" data-i="${esc(id)}">${L('التفاصيل','Details')}</button>`:''}${ed}${c?`<span class="c ${c}">${c}</span>`:''}</div>`};
+    return`<div class="stop ${ar?'here':''} ${s.ph?'ph':''}" data-s="${esc(s.id)}"><h3>${esc(nm(x.name))}</h3><p class="mut">${esc(place(x))}${par(s.id)?' · '+L('تابعة لـ ','Belongs to ')+esc(whoN(par(s.id))):''}${ar?' · '+L('وصلت ','Arrived ')+esc(ar.at.slice(11,16)):''}</p>${s.ph?line(s.id,L('زرت الصيدلية','Pharmacy visited'),phSub(s.id,done),x.cls):(s.rf?line(s.id,L('زرت عيادة التحويل','Referral clinic visited'),L(`${done[s.id]||0} زيارات في البلان ده`,`${done[s.id]||0} visits in this plan`)):'')+s.docs.map(i=>{const d=S.doctors[i];return line(i,nm(d.name),[nm(d.spec),L(`${done[i]||0} من ${freq[d.cls]} زيارات`,`${done[i]||0} of ${freq[d.cls]} visits`),has(day,i)?'':last[i]?L('آخر زيارة ','last seen ')+fmt(dt(last[i]),{day:'numeric',month:'short'}):L('ما اتزار قبل كده','never visited'),nextT(i,day,!has(day,i))].filter(Boolean).join(' · '),d.cls)}).join('')+(s.cp||[]).map(i=>`<div class="cp"><b class="tag">${L('صيدلية المكان','Pharmacy here')}</b>${line(i,nm(S.sites[i].name),phSub(i,done),S.sites[i].cls)}${waA(S.sites[i])}</div>`).join('')}
+    <div class="row"><button class="${ar?'':'p'}" data-a="arr" data-i="${esc(s.id)}">${ar?L('ألغي الوصول','Undo arrival'):L('وصلت','I’m here')}</button>${s.ph?'':`<button data-a="adoc" data-i="${esc(s.id)}">${L('أضف دكتور هنا','Add doctor here')}</button><button data-a="aph" data-i="${esc(s.id)}">${L('أضف صيدلية المكان','Add its pharmacy')}</button>`}${s.ph?waA(x):''}<button data-a="loc" data-i="${esc(s.id)}">${hasLoc(x)?L('عدّل اللوكيشن','Edit location'):L('سجّل اللوكيشن','Save location')}</button><a class="btn" style="border-color:transparent" href="${esc(dir)}" target="_blank" rel="noopener">${L('الطريق','Directions')}</a></div></div>`}).join('')+'</div>';
   if(st.length)h+=hp(L('<b>وصلت</b>: بتسجل وقت وصولك، وأول مرة بتحفظ موقع المكان. <b>التفاصيل</b>: بتظهر بعد ما تعلّم، وفيها المنتج والملاحظات للفورم. <b>سجّل اللوكيشن</b>: بتخلي الخريطة والترتيب أدق.','<b>I’m here</b> records your arrival, and the first time it also saves where the place is. <b>Details</b> appears after you tick someone, for the product and remarks on the company form. <b>Save location</b> makes the map and the order of places more accurate.'));
   if(day==t&&!isEmpty(S))h+=othersH();
   $('today').innerHTML=h}
+const phSub=(i,done)=>L(`${done[i]||0} من ${phNeed(S.sites[i])} زيارات في البلان`,`${done[i]||0} of ${phNeed(S.sites[i])} visits in this plan`);
+// events and reminders: today's card also keeps what is overdue and shows the coming week
+function evH(){const t=today(),l=evs(e=>day==t?e.date<=add(t,7):e.date==day);
+  return`<div class="near ev"><h2>${L('مواعيد وتذكيرات','Events and reminders')}</h2>${l.map(([i,e])=>{const late=e.date<t,d=S.doctors[e.who];return`<div class="v"><label><input type="checkbox" data-a="evd" data-i="${esc(i)}"><span style="flex:1">${esc(evT(e))}<small class="${late?'late':''}">${esc([late?L('فات: ','Overdue: ')+sday(e.date):e.date==t?L('الليلة','Today'):sday(e.date),e.time,e.title&&whoN(e.who),d&&nm(S.sites[d.site]?.name)].filter(Boolean).join(' · '))}</small>${e.note?`<small>${esc(e.note)}</small>`:''}</span></label>${late&&d&&!inToday(e.who)?`<button class="q" data-a="addT" data-i="${esc(e.who)}">${L('أضفه لليوم','Add to today')}</button>`:''}<button class="q" data-a="edit" data-i="${esc(i)}">${L('عدّل','Edit')}</button></div>`}).join('')||hp(L('ما في شي قريب.','Nothing coming up.'))}<div class="row" style="margin-top:10px"><button data-a="ev">${L('أضف موعد أو تذكير','Add an event or reminder')}</button></div></div>`}
+// the Android app turns these into phone notifications; the website has no such thing
+function pushEv(){window.repEvents?.(mode!='local'?[]:evs(e=>e.date>=today()).map(([id,e])=>({id,title:evT(e),text:[e.time,e.title&&whoN(e.who),e.note].filter(Boolean).join(' · '),at:+dt(e.date)+(e.time?(+e.time.slice(0,2)*60+ +e.time.slice(3)-60)*6e4:8*36e5)})))}
 /* ---- today's tasks follow the rep: the area chosen, or the area of the nearest saved place ---- */
 const planOr=()=>S.plan||{start:S.settings.start,len:S.settings.len,days:{},info:{need:0,cap:0,cut:{A:0,B:0,C:0},left:0,pleft:0}};
 function retarget(p){
@@ -215,7 +241,7 @@ function retarget(p){
   if(!due.some(i=>inC(siteOf(i))&&inA(siteOf(i))))return tell(L(`ما في دكاترة باقين في ${name} في البلان ده، فما غيرنا مهام اليوم.`,`No doctors are due in ${name} in this plan, so today’s tasks were not changed.`));
   const d=fill(kd,due,c.per,(a,b)=>S.doctors[a].cls.localeCompare(S.doctors[b].cls)||(last[a]||'').localeCompare(last[b]||''));
   const kind=k=>Object.keys(S.sites).filter(i=>S.sites[i].kind==k),least=(a,b)=>(done[a]||0)-(done[b]||0)||(last[a]||'').localeCompare(last[b]||'');
-  const ph=fill(stay(old.p,i=>S.sites[i]?.kind=='pharmacy'),kind('pharmacy').filter(i=>!done[i]),c.pper,least),r=fill(stay(old.r,i=>S.sites[i]?.kind=='referral'),kind('referral').filter(i=>age(i)>=3),c.rper,least);
+  const ph=fill(stay(old.p,i=>S.sites[i]?.kind=='pharmacy'),kind('pharmacy').filter(i=>solo(i)&&phDue(i)),c.pper,least),r=fill(stay(old.r,i=>S.sites[i]?.kind=='referral'),kind('referral').filter(i=>age(i)>=3),c.rper,least);
   const before=JSON.stringify(S),P=planOr();setDoc('plan',{...P,days:{...P.days,[t]:{d,p:ph,r}}});
   const redo=S.plan.info?.need>0&&t>=S.plan.start&&t<add(S.plan.start,S.plan.len);if(redo)make(true); // a list without a built plan has nothing to rearrange
   const fresh=d.filter(i=>!kd.includes(i)),out=[...new Set(fresh.map(siteOf).filter(x=>!inA(x)).map(x=>nm(x.area)))];undoS=before;
@@ -236,7 +262,7 @@ function rPlan(){
   const b=c?`<div class="acts">${bt('set',L('غيّر الإعدادات أو ابدأ بلان جديد','Change settings or start a new plan'),L('عدد الزيارات في اليوم، أيام الإجازة، وكم مرة تزور كل كلاس.','Visits a day, days off, and how often to see each class.'),'p')}${bt('re',L('وزّع الباقي من جديد','Rearrange the days left'),L('بيرتب الأيام الجاية بعد ما تغيّر القائمة. الزيارات العملتها ما بتتغير.','Sorts the coming days again after you change your list. Visits you made stay as they are.'))}</div>`:`<div class="row"><button class="p" data-a="set">${L('اعمل البلان','Build the plan')}</button></div>`;
   if(!c){$('plan').innerHTML=setupH()+`<div class="empty"><h2>${L('ما في بلان لسه','No plan yet')}</h2>${b}</div>`;return}
   const{done}=stats(),f=FR(),se=S.settings,rows=['A','B','C'].map(k=>{const l=Object.entries(S.doctors).filter(e=>e[1].cls==k);return[L('كلاس ','Class ')+k,l.reduce((n,e)=>n+Math.min(f[k],done[e[0]]||0),0),l.length*f[k],l.length]});
-  const ph=Object.keys(S.sites).filter(i=>S.sites[i].kind=='pharmacy');rows.push([L('الصيدليات','Pharmacies'),ph.filter(i=>done[i]).length,ph.length,ph.length]);
+  const ph=Object.keys(S.sites).filter(i=>S.sites[i].kind=='pharmacy');{const n=ph.reduce((t,i)=>t+phNeed(S.sites[i]),0);rows.push([L('الصيدليات','Pharmacies'),ph.reduce((t,i)=>t+Math.min(phNeed(S.sites[i]),done[i]||0),0),n,n])}
   const rc=Object.keys(S.sites).filter(i=>S.sites[i].kind=='referral'),rt=Object.values(c.days).reduce((n,x)=>n+(x.r||[]).length,0);rows.push([L('عيادات التحويل','Referral clinics'),rc.reduce((n,i)=>n+(done[i]||0),0),rt,rt]);
   const i=c.info,cut=i.cut.A+i.cut.B+i.cut.C;let w='';
   if(cut)w+=`<p>${L(`المطلوب ${i.need} زيارة، والأيام المتبقية بتشيل ${i.cap} بس. ما دخل البلان: ${i.cut.A} من كلاس A\u200f، ${i.cut.B} من كلاس B\u200f، ${i.cut.C} من كلاس C\u200f. زيد الزيارات في اليوم أو أيام الشغل، أو قلل زيارات كلاس. الأولوية دايماً A ثم B ثم C.`,`${i.need} visits are needed but the days left hold ${i.cap}. Left out: ${i.cut.A} class A, ${i.cut.B} class B, ${i.cut.C} class C. Add visits per day or working days, or lower a class. A always goes first, then B, then C.`)}</p>`;
@@ -244,27 +270,27 @@ function rPlan(){
   const rp=S.settings.rper;
   if(rp&&!rc.length)w+=`<p>${L(`ما في عيادات تحويل في قائمتك. أضفها من القوائم عشان يدخل البلان ${rp} في اليوم.`,`There are no referral clinics in your list. Add them in Lists so the plan can include ${rp} a day.`)}</p>`;
   else if(i.rshort)w+=`<p>${L(`${i.rshort} يوم فيها أقل من ${rp} عيادات تحويل، لأن العيادة الواحدة ما بتتكرر قبل 3 أيام وبتكون في نفس مدينة اليوم. أضف عيادات زيادة.`,`${i.rshort} days have fewer than ${rp} referral clinics, because the same one is not repeated within 3 days and only comes up on days in its city. Add more clinics.`)}</p>`;
-  if(i.pleft)w+=`<p>${L(`${i.pleft} صيدلية ما دخلت البلان.`,`${i.pleft} pharmacies are not in the plan.`)}</p>`;
+  if(i.pleft)w+=`<p>${L(`${i.pleft} زيارة صيدلية ما دخلت البلان. كلاس A بيدخل أول.`,`${i.pleft} pharmacy visits are not in the plan. Class A goes in first.`)}</p>`;
   const dl=Object.values(c.days).map(x=>x.d.length),tot=dl.reduce((a,x)=>a+x,0),sum=`<p class="mut" style="margin-top:12px">${L(`${Object.keys(S.doctors).length} دكتور، ${tot} زيارة على ${dl.length} يوم شغل في ${c.len} يوم: من ${Math.min(...dl)} إلى ${Math.max(...dl)} زيارات في اليوم.`,`${Object.keys(S.doctors).length} doctors, ${tot} visits over ${dl.length} working days in a ${c.len}-day plan: ${Math.min(...dl)} to ${Math.max(...dl)} visits a day.`)}</p>`;
   const mk=today().slice(0,7),md=Object.keys(S.visits[mk]||{}).filter(k=>S.doctors[k.slice(11)]).length,mt=monthOf(S.settings);
   const mon=`<div class="cov" style="margin-bottom:0"><div><b>${L('زيارات ','Visits in ')}${esc(fmt(dt(today()),{month:'long'}))}</b> <span class="mut">${L(`${md} من ${mt} في الشهر`,`${md} of ${mt} a month`)}</span><div class="bar"><i style="width:${pct(md,mt)}%"></i></div></div></div>`;
-  const how=`<div class="hp how"><b>${L('البلان ده اتعمل كيف؟','How was this plan made?')}</b><ul>${[L(`كل يوم في مدينة واحدة وأقل عدد من المناطق، وما أكتر من ${se.per} دكاترة.`,`Each day stays in one city and as few areas as possible, with at most ${se.per} doctors.`),L(`كلاس A\u200f: ${se.freq.A} زيارات في الشهر، كلاس B\u200f: ${se.freq.B} في الشهر، كلاس C\u200f: ${se.freq.C} في البلان كله.`,`Class A: ${se.freq.A} visits a month. Class B: ${se.freq.B} a month. Class C: ${se.freq.C} in the whole plan.`),L('لو الأيام ما كفت، A بيدخل أول، بعده B، بعده C.','If there are not enough days, A goes in first, then B, then C.'),L(`في اليوم كمان لحدي ${se.rper} عيادات تحويل و${se.pper} صيدليات.`,`Up to ${se.rper} referral clinics and ${se.pper} pharmacies are added each day.`),L('الزيارة الفاتتك بتتحول ليوم جاي.','A visit you miss moves to a later day.')].map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+  const how=`<div class="hp how"><b>${L('البلان ده اتعمل كيف؟','How was this plan made?')}</b><ul>${[L(`كل يوم في مدينة واحدة وأقل عدد من المناطق، وما أكتر من ${se.per} دكاترة.`,`Each day stays in one city and as few areas as possible, with at most ${se.per} doctors.`),L(`كلاس A\u200f: ${se.freq.A} زيارات في الشهر، كلاس B\u200f: ${se.freq.B} في الشهر، كلاس C\u200f: ${se.freq.C} في البلان كله.`,`Class A: ${se.freq.A} visits a month. Class B: ${se.freq.B} a month. Class C: ${se.freq.C} in the whole plan.`),L('لو الأيام ما كفت، A بيدخل أول، بعده B، بعده C.','If there are not enough days, A goes in first, then B, then C.'),L(`في اليوم كمان لحدي ${se.rper} عيادات تحويل و${se.pper} صيدليات.`,`Up to ${se.rper} referral clinics and ${se.pper} pharmacies are added each day.`),L('الصيدلية كلاس A بتتزار مرتين في البلان والباقي مرة. صيدلية المركز بتظهر مع دكاترته، زيادة على العدد ده.','Class A pharmacies are visited twice in a plan, the others once. A centre’s own pharmacy comes up with its doctors, on top of that number.'),L('الزيارة الفاتتك بتتحول ليوم جاي.','A visit you miss moves to a later day.')].map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
   const h2=(t,x)=>`<h2 class="sec">${t}</h2>${hp(x)}`;
   $('plan').innerHTML=b+(w?`<div class="warn">${w}</div>`:'')+how+h2(L('وصلت وين','Your progress'),L('الخط الأزرق بيزيد مع كل زيارة تعلّم عليها.','The blue bars grow with every visit you tick.'))+mon+(dl.length?sum:'')+`<div class="cov">${rows.map(r=>`<div><b>${r[0]}</b> <span class="mut">${L(`${r[1]} من ${r[2]} زيارة`,`${r[1]} of ${r[2]} visits`)}${r[3]!=r[2]?L(`، ${r[3]} دكتور`,`, ${r[3]} doctors`):''}</span><div class="bar"><i style="width:${pct(r[1],r[2])}%"></i></div></div>`).join('')}</div>${h2(L('الأيام','The days'),L('اضغط على يوم عشان تشوف دكاترته. الإطار الأحمر هو الليلة، والرمادي أيام فاتت.','Tap a day to see its doctors. The red frame is today, and grey days are past.'))}<div class="cal">${Object.keys(c.days).sort().map(d=>{const x=c.days[d],n=x.d.filter(z=>S.doctors[z]),cnt={};n.forEach(z=>{const a=nm(S.sites[S.doctors[z].site]?.area);cnt[a]=(cnt[a]||0)+1});const ar=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]),ci=nm(S.sites[S.doctors[n[0]]?.site]?.city);
     return`<button data-a="go" data-d="${esc(d)}" class="${d==today()?'now':d<today()?'past':''}"><b>${esc(fmt(dt(d),{weekday:'short',day:'numeric',month:'short'}))}</b>${esc([ci,ar.slice(0,2).join(L('، ',', '))].filter(Boolean).join(': '))}<span class="mut" style="display:block">${d<today()?L(`زرت ${n.filter(z=>has(d,z)).length} من ${n.length}`,`${n.filter(z=>has(d,z)).length} of ${n.length} visited`):L(`${n.length} دكاترة، ${(x.r||[]).length} عيادات تحويل، ${x.p.length} صيدليات`,`${n.length} doctors, ${(x.r||[]).length} referral clinics, ${x.p.length} pharmacies`)}</span></button>`}).join('')}</div>`}
 function rList(){
   const nd=Object.keys(S.doctors).length,ks=k=>Object.values(S.sites).filter(s=>s.kind==k).length,loc=Object.values(S.sites).filter(hasLoc).length,tot=Object.keys(S.sites).length;
-  $('ttl').textContent=L('القوائم','Lists');$('sub').textContent=L(`${nd} دكتور، ${ks('pharmacy')} صيدلية، ${ks('referral')} عيادة تحويل، ${ks('hospital')+ks('clinic')} مستشفى وعيادة. اللوكيشن مسجل لـ ${loc} من ${tot} مكان.`,`${nd} doctors, ${ks('pharmacy')} pharmacies, ${ks('referral')} referral clinics, ${ks('hospital')+ks('clinic')} hospitals and clinics. Location saved for ${loc} of ${tot} places.`);
+  $('ttl').textContent=L('القوائم','Lists');$('sub').textContent=L(`${nd} دكتور، ${ks('pharmacy')} صيدلية (${Object.keys(S.sites).filter(par).length} تابعة لمراكز)، ${ks('referral')} عيادة تحويل، ${ks('hospital')+ks('clinic')} مستشفى وعيادة. اللوكيشن مسجل لـ ${loc} من ${tot} مكان.`,`${nd} doctors, ${ks('pharmacy')} pharmacies (${Object.keys(S.sites).filter(par).length} belong to a centre), ${ks('referral')} referral clinics, ${ks('hospital')+ks('clinic')} hospitals and clinics. Location saved for ${loc} of ${tot} places.`);
   $('bkT').textContent=mode=='local'?lastBk()?L('آخر نسخة احتياطية: ','Last backup: ')+fmt(dt(lastBk()),{day:'numeric',month:'long',year:'numeric'}):L('ما عملت نسخة احتياطية لسه.','No backup yet.'):'';
   $('nextB').innerHTML=nd&&!S.plan?`<div class="go"><p class="now">${L('الخطوة الجاية','Next step')}</p><p>${L('قائمتك جاهزة. اعمل البلان عشان البرنامج يوزعها على الأيام.','Your list is ready. Build the plan so the app can spread it over the days.')}</p><div class="row"><button class="p" data-a="set">${L('اعمل البلان','Build the plan')}</button></div></div>`:'';
-  const about={doctor:L('كلاس A هو الأهم وبيتزار أكتر، بعده B، بعده C. اضغط على الاسم عشان تعدّل أو تحذف.','Class A matters most and is visited most often, then B, then C. Tap a name to edit or delete it.'),visit:L('كل زيارة علّمت عليها. اضغط عليها عشان تصلح التاريخ أو المنتج أو تحذفها.','Every visit you ticked. Tap one to correct the date or product, or to delete it.'),pharmacy:L('البرنامج بيوزع الصيدليات على الأيام حسب المنطقة. اضغط على الاسم عشان تعدّل.','The app spreads pharmacies over the days by area. Tap a name to edit it.'),referral:L('عيادات التحويل بتدخل البلان كل يوم زيادة على الدكاترة. اضغط على الاسم عشان تعدّل.','Referral clinics are added to each day on top of the doctors. Tap a name to edit it.')};$('lh').textContent=about[$('lk').value]||L('الأماكن الفيها دكاترتك. اللوكيشن بيتسجل براه أول مرة تضغط "وصلت".','The places where your doctors work. The location is saved by itself the first time you press I’m here.');
-  const k=$('lk').value,s=$('q').value.trim().toLowerCase(),{last}=stats(),doc=k=='doctor',vis=k=='visit';$('ls').hidden=vis;
-  let l=(vis?visL():Object.entries(doc?S.doctors:S.sites).filter(e=>doc||e[1].kind==k).map(([id,x])=>{const p=doc?S.sites[x.site]||{}:x;return{id,n:nm(x.name),c:x.cls,s:[doc&&nm(p.name),place(p),doc&&nm(x.spec),doc&&nextT(id,'',true),!doc&&(hasLoc(x)?L('اللوكيشن مسجل','Location saved'):L('بدون لوكيشن','No location yet'))].filter(Boolean).join(' · '),l:last[id]||''}})).filter(x=>!s||(x.n+' '+x.s+' '+(x.f||'')).toLowerCase().includes(s));
-  const visits=doc||k=='pharmacy'||k=='referral';if(!vis)l.sort((a,b)=>(b.id==fresh)-(a.id==fresh)||($('ls').value=='old'&&visits&&a.l.localeCompare(b.l))||a.n.localeCompare(b.n,lang));
+  const about={doctor:L('كلاس A هو الأهم وبيتزار أكتر، بعده B، بعده C. اضغط على الاسم عشان تعدّل أو تحذف.','Class A matters most and is visited most often, then B, then C. Tap a name to edit or delete it.'),visit:L('كل زيارة علّمت عليها. اضغط عليها عشان تصلح التاريخ أو المنتج أو تحذفها.','Every visit you ticked. Tap one to correct the date or product, or to delete it.'),pharmacy:L('الصيدليات المستقلة. البرنامج بيوزعها على الأيام حسب المنطقة، وكلاس A مرتين. اضغط على الاسم عشان تعدّل.','Pharmacies on their own. The app spreads them over the days by area, class A twice. Tap a name to edit it.'),cpharm:L('صيدليات جوه مستشفى أو مركز أو عيادة. بتظهر مع دكاترة المكان.','Pharmacies inside a hospital, centre or clinic. They come up with the doctors there.'),event:L('كل المواعيد والتذكيرات، والخلصت كمان. اضغط عشان تعدّل.','All events and reminders, finished ones too. Tap one to edit it.'),referral:L('عيادات التحويل بتدخل البلان كل يوم زيادة على الدكاترة. اضغط على الاسم عشان تعدّل.','Referral clinics are added to each day on top of the doctors. Tap a name to edit it.')};$('lh').textContent=about[$('lk').value]||L('الأماكن الفيها دكاترتك. اللوكيشن بيتسجل براه أول مرة تضغط "وصلت".','The places where your doctors work. The location is saved by itself the first time you press I’m here.');
+  const k=$('lk').value,s=$('q').value.trim().toLowerCase(),{last}=stats(),doc=k=='doctor',vis=k=='visit'||k=='event',cph=k=='cpharm',phs=k=='pharmacy'||cph;$('ls').hidden=vis;
+  let l=(k=='event'?evL():vis?visL():Object.entries(doc?S.doctors:S.sites).filter(e=>doc||(phs?e[1].kind=='pharmacy'&&!!par(e[0])==cph:e[1].kind==k)).map(([id,x])=>{const p=doc?S.sites[x.site]||{}:x;return{id,n:nm(x.name),c:x.cls,s:[doc&&nm(p.name),cph&&L('تابعة لـ ','Belongs to ')+whoN(par(id)),place(p),phs&&x.who,doc&&nm(x.spec),doc&&nextT(id,'',true),!doc&&!cph&&(hasLoc(x)?L('اللوكيشن مسجل','Location saved'):L('بدون لوكيشن','No location yet'))].filter(Boolean).join(' · '),l:last[id]||''}})).filter(x=>!s||(x.n+' '+x.s+' '+(x.f||'')).toLowerCase().includes(s));
+  const visits=doc||phs||k=='referral';if(!vis)l.sort((a,b)=>(b.id==fresh)-(a.id==fresh)||($('ls').value=='old'&&visits&&a.l.localeCompare(b.l))||a.n.localeCompare(b.n,lang));
   $('cnt').textContent=L(`${l.length} نتيجة`,`${l.length} results`);
   $('rows').innerHTML=l.slice(0,lim).map(x=>`${sel?`<label class="li"><input type="checkbox" data-a="pick" data-i="${esc(x.id)}" ${sel.has(x.id)?'checked':''}>`:`<button class="li" data-a="edit" data-i="${esc(x.id)}">`}${x.c?`<span class="c ${esc(x.c)}">${esc(x.c)}</span>`:'<span></span>'}<span class="tx">${esc(x.n)}<small>${esc(x.s)}</small></span>${visits?`<small>${x.l?esc(fmt(dt(x.l),{day:'numeric',month:'short'})):L('ما اتزار','Not visited')}</small>`:''}${sel?'</label>':`<span class="ed">${L('عدّل','Edit')}</span></button>`}`).join('');
   shown=l.map(x=>x.id);const B=(a,t,x='')=>`<button data-a="${a}" ${x}>${t}</button>`;
-  $('selB').innerHTML=!l.length&&!sel?'':sel?`<b>${L(`اخترت ${sel.size}`,`${sel.size} selected`)}</b>${B('selAll',L(`اختار الكل (${l.length})`,`Select all (${l.length})`))}${sel.size?(doc?['A','B','C'].map(c=>B('selCls',L('خليهم كلاس ','Make class ')+c,`data-c="${c}"`)).join(''):'')+B('selDel',L('احذف المختار','Delete selected'),'class="del"'):''}${B('selOff',L('خلاص','Done'))}`:B('selOn',L('اختار أكتر من واحد','Select several'));
+  $('selB').innerHTML=!l.length&&!sel?'':sel?`<b>${L(`اخترت ${sel.size}`,`${sel.size} selected`)}</b>${B('selAll',L(`اختار الكل (${l.length})`,`Select all (${l.length})`))}${sel.size?(doc||phs?['A','B','C'].map(c=>B('selCls',L('خليهم كلاس ','Make class ')+c,`data-c="${c}"`)).join(''):'')+B('selDel',L('احذف المختار','Delete selected'),'class="del"'):''}${B('selOff',L('خلاص','Done'))}`:B('selOn',L('اختار أكتر من واحد','Select several'));
   $('more').hidden=l.length<=lim}
 
 /* ---- report for the company: only visits that were ticked, never the plan ---- */
@@ -273,6 +299,7 @@ function rSpan(){const t=today(),m=t.slice(0,8)+'01';let a=m,b=t;
   if(rp.p=='last'){b=add(m,-1);a=b.slice(0,8)+'01'}else if(rp.p=='week')a=add(t,-6);
   else if(rp.p=='cycle'&&S.plan){a=S.plan.start;b=add(a,S.plan.len-1)}else if(rp.p=='own'){a=rp.a||m;b=rp.b||t;if(a>b)[a,b]=[b,a]}
   if(b>t)b=t;if(a>b)a=b;return[a,b]}
+const remT=v=>[v.rem,...v.more||[]].filter(Boolean).join(', '); // the form has two product columns, so any others join the reminder
 function rData(){const[a,b]=rSpan(),o={a,b,days:{},docs:{},n:{d:0,p:0,r:0},gone:0};
   for(const[k,v]of all()){const d=k.slice(0,10),i=k.slice(11);if(d<a||d>b||i[0]=='@')continue;
     const x=S.doctors[i],s=x?S.sites[x.site]:S.sites[i];if(!s){o.gone++;continue}
@@ -295,14 +322,14 @@ function rDay(){
   const ap=v=>['AM','PM'].map(s=>shift(v)==s?'✓':'');
   const noS=[...o.docs,...o.ph].filter(e=>!shift(e.v)).length,noP=o.docs.filter(e=>!e.v.prod).length,todo=[noS&&L(`${noS} زيارة بدون AM أو PM`,`${noS} visits without AM or PM`),noP&&L(`${noP} دكتور بدون منتج رئيسي`,`${noP} doctors without a main product`),o.ref&&L(`${o.ref} زيارة عيادة تحويل ما ليها مكان في الفورم، فما ظهرت`,`${o.ref} referral clinic visits, which the form has no section for, so they are not shown`)].filter(Boolean);
   const miss1=o.docs.find(e=>!e.v.prod)||[...o.docs,...o.ph].find(e=>!shift(e.v));
-  $('rep').innerHTML=`<div class="np"><div class="hp how"><b>${L('التقرير بيتملي براه من زياراتك','The report fills itself in from your visits')}</b><ol><li>${L('اختار اليوم.','Choose the day.')}</li><li>${L('لو في حاجة ناقصة بتظهر في المربع الأحمر. كمّلها.','Anything missing is shown in the red box. Fill it in.')}</li><li>${L('اضغط "اطبع أو احفظ PDF"، اختار "حفظ كـ PDF"، وأرسل الملف للشركة.','Press Print or save as PDF, choose Save as PDF, then send the file to the company.')}</li></ol></div><div class="g">${rType()}<label>${L('اليوم','Day')}<input type="date" id="rD" value="${o.d}" max="${today()}"></label></div>
+  $('rep').innerHTML=`<div class="np"><div class="hp how"><b>${L('التقرير بيتملي براه من زياراتك','The report fills itself in from your visits')}</b><ol><li>${L('اختار اليوم.','Choose the day.')}</li><li>${L('لو في حاجة ناقصة بتظهر في المربع الأحمر. كمّلها.','Anything missing is shown in the red box. Fill it in.')}</li><li>${L('اضغط "أرسل PDF" واختار واتساب أو أي تطبيق، وبعدها اختار الزول.','Press Send PDF, choose WhatsApp or another app, then choose who gets it.')}</li></ol></div><div class="g">${rType()}<label>${L('اليوم','Day')}<input type="date" id="rD" value="${o.d}" max="${today()}"></label></div>
   <div class="g" style="margin-top:12px"><label>${L('اسم المندوب (MR)','Your name (MR)')}<input id="rN" dir="auto" value="${esc(R.name)}"></label><label>${L('القسم (Department)','Department')}<input id="rDp" dir="auto" value="${esc(DEPT())}"></label></div>
-  <div class="row" style="margin-top:12px"><button class="p" data-a="pdf">${L('اطبع أو احفظ PDF','Print or save as PDF')}</button><button data-a="xls">${L('نزّل ملف لـ Excel','Download for Excel')}</button><button data-a="unit">${L('أضف زيارة وحدة (Unit)','Add unit visit')}</button></div>
+  <div class="row" style="margin-top:12px"><button class="p" data-a="send">${L('أرسل PDF (واتساب وغيره)','Send PDF (WhatsApp and more)')}</button><button data-a="sendT">${L('أرسل كرسالة','Send as a message')}</button><button data-a="pdf">${L('اطبع أو احفظ PDF','Print or save as PDF')}</button><button data-a="xls">${L('نزّل ملف لـ Excel','Download for Excel')}</button><button data-a="unit">${L('أضف زيارة وحدة (Unit)','Add unit visit')}</button></div>
   ${!o.docs.length&&!o.ph.length&&!o.units.length?`<div class="warn">${L('ما في زيارات مسجلة في اليوم ده.','No visits are recorded on this day.')}${lastDay()?`<div class="row" style="margin-top:8px"><button data-a="lastD">${L('افتح آخر يوم فيه زيارات','Open the last day with visits')}</button></div>`:''}</div>`:todo.length?`<div class="warn"><b>${L('راجع قبل ما ترسل:','Check before sending:')}</b> ${esc(todo.join(L('، ','; ')))}.${miss1?`<div class="row" style="margin-top:8px"><button data-a="edit" data-i="${esc(miss1.k)}">${L('كمّل: ','Fill in: ')}${esc(nm(miss1.x.name))}</button></div>`:''}</div>`:''}
   ${hp(L('<b>زيارة وحدة (Unit)</b>: لما تزور قسم في مستشفى وما دكتور واحد. بتظهر في جدول Units.','<b>Unit visit</b> is for a hospital department rather than one doctor. It appears in the Units table.'))}</div>
   <article class="paper form">${mode=='demo'?`<div class="warn"><b>Sample data, not a real report</b></div>`:''}
   <p><b>Date:</b> ${dmy(o.d)}<br><b>MR:</b> ${bi(R.name)}<br><b>Department:</b> ${bi(DEPT())}</p><p style="margin-top:12px"><b>Daily visit</b></p>
-  <h3>Doctors</h3>${tb([32,10,10,18,14,16],['','AM','PM','Main product','Reminder','Remarks'],o.docs.map(({k,v,x})=>[bi(nm(x.name))+(nm(x.spec)?' - '+bi(nm(x.spec)):'')+ed('edit',k),...ap(v),bi(v.prod),bi(v.rem),bi(v.note)]),12)}
+  <h3>Doctors</h3>${tb([32,10,10,18,14,16],['','AM','PM','Main product','Reminder','Remarks'],o.docs.map(({k,v,x})=>[bi(nm(x.name))+(nm(x.spec)?' - '+bi(nm(x.spec)):'')+ed('edit',k),...ap(v),bi(v.prod),bi(remT(v)),bi(v.note)]),12)}
   <h3>Pharmacy</h3>${tb([32,10,10,20,28],['','AM','PM','Order','Feedback'],o.ph.map(({k,v,x})=>[bi(nm(x.name))+ed('edit',k),...ap(v),bi(v.order),bi(v.note)]),12)}
   <h3>Units</h3>${tb([30,18,13,13,10,16],['','Hospital','Registrar','Medical','H.O','Message'],o.units.map(([i,u])=>[bi(u.name)+ed('unit',i),bi(u.hosp),bi(u.reg),bi(u.med),bi(u.ho),bi(u.msg)]),5)}</article>`}
 function rRep(){
@@ -319,7 +346,7 @@ function rRep(){
   <div class="g" style="margin-top:12px"><label>${L('اسم المندوب','Your name')}<input id="rN" value="${esc(R.name)}"></label><label>${L('الشركة','Company')}<input id="rC" value="${esc(R.company)}"></label></div>
   <label class="chk"><input type="checkbox" id="rMiss" ${rp.miss?'checked':''}>${L('اكتب الدكاترة الما اتزاروا','List doctors not seen')}</label>
   <label class="chk"><input type="checkbox" id="rNotes" ${rp.notes?'checked':''}>${L('ضيف ملاحظات الزيارات (راجعها قبل ما ترسل)','Include visit notes (check them before sending)')}</label>
-  <div class="row"><button class="p" data-a="pdf">${L('اطبع أو احفظ PDF','Print or save as PDF')}</button><button data-a="xls">${L('نزّل ملف لـ Excel','Download for Excel')}</button></div></div>
+  <div class="row"><button class="p" data-a="send">${L('أرسل PDF (واتساب وغيره)','Send PDF (WhatsApp and more)')}</button><button data-a="sendT">${L('أرسل كرسالة','Send as a message')}</button><button data-a="pdf">${L('اطبع أو احفظ PDF','Print or save as PDF')}</button><button data-a="xls">${L('نزّل ملف لـ Excel','Download for Excel')}</button></div></div>
   <article class="paper">${mode=='demo'?`<div class="warn"><b>${L('بيانات تجريبية، وليس تقريراً حقيقياً','Sample data, not a real report')}</b></div>`:''}
   <h2>${L('تقرير زيارات المندوب الطبي','Medical representative visit report')}</h2><p>${esc(per)}</p>
   <p>${[R.name&&L('المندوب: ','Representative: ')+esc(R.name),R.company&&L('الشركة: ','Company: ')+esc(R.company),L('منطقة العمل: ','Territory: ')+TERR.map(nm).join(L(' و',' and '))].filter(Boolean).join('<br>')}</p>
@@ -336,8 +363,23 @@ $('rep').addEventListener('change',e=>{const i=e.target.id,v=e.target.value;
   setTimeout(()=>{if(view=='rep'){const f=document.activeElement?.id;rRep();if(f)$(f)?.focus({preventScroll:true})}},150)});
 const rName=()=>{if(rp.t=='day')return'daily-visit-'+rDay0();const[a,b]=rSpan();return'visit-report-'+a+'-to-'+b};
 function rPrint(){rRep();const t=document.title;document.title=rName();addEventListener('afterprint',()=>document.title=t,{once:true});print()}
+// sending: the PDF shows exactly what is on screen, the message is the same report in words
+let sending=false;
+async function sendPdf(){if(sending)return;sending=true;rRep();tell(L('بنجهز الملف…','Preparing the file…'));
+  try{const name=rName()+'.pdf',blob=await reportPdf(document.querySelector('#rep .paper'),rName(),rp.t=='day');
+    if(await shareOut({name,blob}))tell('');else{save(name,blob,'application/pdf');tell(L('الجهاز ده ما فيه قائمة مشاركة، فالملف اتنزّل. أرسله من التنزيلات.','This device has no share menu, so the file was saved instead. Send it from your downloads.'),12000)}}
+  catch(e){console.error(e);tell(L('ما قدرنا نجهز الملف. جرّب "اطبع أو احفظ PDF".','The file could not be prepared. Try Print or save as PDF.'))}
+  finally{sending=false}}
+function rText(){const j=l=>l.filter(Boolean).join(' - '),demo=mode=='demo'?['*Sample data, not a real report*']:[],nl=(t,l)=>l.length?['',`*${t} (${l.length})*`,...l.map((x,i)=>`${i+1}. ${x}`)]:[];
+  if(rp.t=='day'){const o=dayData();return[...demo,'*Daily visit*','Date: '+dmy(o.d),S.report?.name&&'MR: '+S.report.name,'Department: '+DEPT(),
+    ...nl('Doctors',o.docs.map(({v,x})=>j([nm(x.name),nm(x.spec),shift(v),v.prod&&'Main: '+v.prod,remT(v)&&'Reminder: '+remT(v),v.note]))),
+    ...nl('Pharmacy',o.ph.map(({v,x})=>j([nm(x.name),shift(v),v.order&&'Order: '+v.order,v.note]))),
+    ...nl('Units',o.units.map(([,u])=>j([u.name,u.hosp,u.msg])))].filter(x=>x!=null&&x!==false).join('\n')}
+  const o=rData(),long={day:'numeric',month:'long',year:'numeric'},days=Object.keys(o.days).length,seen=Object.keys(o.docs),cl=k=>{const l=Object.keys(S.doctors).filter(i=>S.doctors[i].cls==k);return[k,l.filter(i=>o.docs[i]).length,l.length]};
+  return[...demo,'*'+L('ملخص الزيارات','Visit summary')+'*',fmt(dt(o.a),long)+L(' إلى ',' to ')+fmt(dt(o.b),long),S.report?.name&&L('المندوب: ','Representative: ')+S.report.name,'',L('زيارات الأطباء: ','Doctor visits: ')+o.n.d,L('أطباء تمت زيارتهم: ','Doctors seen: ')+seen.length,L('أيام الزيارات: ','Days with visits: ')+days,L('زيارات عيادات التحويل: ','Referral clinic visits: ')+o.n.r,L('زيارات الصيدليات: ','Pharmacy visits: ')+o.n.p,'',...['A','B','C'].map(cl).map(([k,a,b])=>L(`الفئة ${k}\u200f: ${a} من ${b}`,`Class ${k}: ${a} of ${b}`))].filter(x=>x!=null&&x!==false).join('\n')}
+async function sendText(){const text=rText();if(await shareOut({text}))return;const a=document.createElement('a');a.href='https://wa.me/?text='+encodeURIComponent(text);a.target='_blank';a.rel='noopener';a.click()}
 function dayCsv(){const o=dayData(),ap=v=>['AM','PM'].map(s=>shift(v)==s?'x':''),full=x=>[nm(x.name),nm(x.spec)].filter(Boolean).join(' - ');
-  save(rName()+'.csv',toCsv([...mode=='demo'?[['Sample data, not a real report']]:[],['Date',dmy(o.d)],['MR',S.report?.name],['Department',DEPT()],[],['DOCTORS','AM','PM','Main product','Reminder','Remarks'],...o.docs.map(({v,x})=>[full(x),...ap(v),v.prod,v.rem,v.note]),[],['PHARMACY','AM','PM','Order','Feedback'],...o.ph.map(({v,x})=>[nm(x.name),...ap(v),v.order,v.note]),[],['UNITS','Hospital','Registrar','Medical','H.O','Message'],...o.units.map(([,u])=>[u.name,u.hosp,u.reg,u.med,u.ho,u.msg])]),'text/csv')}
+  save(rName()+'.csv',toCsv([...mode=='demo'?[['Sample data, not a real report']]:[],['Date',dmy(o.d)],['MR',S.report?.name],['Department',DEPT()],[],['DOCTORS','AM','PM','Main product','Reminder','Remarks'],...o.docs.map(({v,x})=>[full(x),...ap(v),v.prod,remT(v),v.note]),[],['PHARMACY','AM','PM','Order','Feedback'],...o.ph.map(({v,x})=>[nm(x.name),...ap(v),v.order,v.note]),[],['UNITS','Hospital','Registrar','Medical','H.O','Message'],...o.units.map(([,u])=>[u.name,u.hosp,u.reg,u.med,u.ho,u.msg])]),'text/csv')}
 function rCsv(){if(rp.t=='day')return dayCsv();const o=rData(),rows=[[L('التاريخ','Date'),L('النوع','Type'),L('الاسم','Name'),L('الكلاس','Class'),L('التخصص','Specialty'),L('المكان','Place'),L('المنطقة','Area'),L('المدينة','City'),...rp.notes?[L('ملاحظة','Note')]:[]]];
   if(mode=='demo')rows.unshift([L('بيانات تجريبية، ما تقرير حقيقي','Sample data, not a real report')]);
   for(const d of Object.keys(o.days).sort())for(const f of'drp')for(const{x,s,v}of o.days[d][f])rows.push([d,x?L('دكتور','Doctor'):KIND()[s.kind],nm((x||s).name),x?.cls,nm(x?.spec),nm(s.name),nm(s.area),nm(s.city),...rp.notes?[v.note]:[]]);
@@ -348,21 +390,41 @@ let sel=null,shown=[],curV=null;
 const visL=()=>all().filter(([k])=>k[11]!='@').sort((a,b)=>b[0].localeCompare(a[0])).map(([k,v])=>{const i=k.slice(11),x=S.doctors[i],p=x?S.sites[x.site]:S.sites[i];
   return{id:k,f:k.slice(0,10),c:x?.cls,n:nm((x||p)?.name)||L('دكتور أو مكان محذوف','Deleted doctor or place'),s:[fmt(dt(k.slice(0,10)),{weekday:'short',day:'numeric',month:'short',year:'numeric'}),x&&nm(p?.name),p&&nm(p.area),v.note].filter(Boolean).join(' · ')}});
 const isV=i=>/^\d{4}-\d\d-\d\d_/.test(i),visitsOf=ids=>all().filter(([k])=>ids.includes(k.slice(11))).length;
+const evL=()=>Object.entries(S.events).sort((a,b)=>b[1].date.localeCompare(a[1].date)).map(([id,e])=>({id,n:evT(e),s:[sday(e.date),e.time,e.title&&whoN(e.who),evOpen(e)?'':L('خلص','Done'),e.note].filter(Boolean).join(' · ')}));
 function remove(ids){ // doctors, places and visits; true when something was deleted
-  const linked=ids.filter(i=>S.sites[i]&&Object.keys(S.doctors).some(d=>S.doctors[d].site==i&&!ids.includes(d))),go=ids.filter(i=>!linked.includes(i)&&(S.doctors[i]||S.sites[i]||isV(i)&&has(i.slice(0,10),i.slice(11))));
+  const linked=ids.filter(i=>S.sites[i]&&Object.keys(S.doctors).some(d=>S.doctors[d].site==i&&!ids.includes(d))),go=ids.filter(i=>!linked.includes(i)&&(S.doctors[i]||S.sites[i]||S.events[i]||isV(i)&&has(i.slice(0,10),i.slice(11))));
   const why=linked.length?L(`${linked.length} مكان فيه دكاترة، فما اتحذف. انقل الدكاترة أو احذفهم أول.`,`${linked.length} places still have doctors, so they were kept. Move or delete those doctors first.`):'';
   if(!go.length){if(why)tell(why);return false}
-  const n=visitsOf(go.filter(i=>!isV(i))),one=go.length==1&&(nm((S.doctors[go[0]]||S.sites[go[0]])?.name)||L('الزيارة دي','this visit'));
+  const n=visitsOf(go.filter(i=>!isV(i))),one=go.length==1&&(nm((S.doctors[go[0]]||S.sites[go[0]])?.name)||S.events[go[0]]&&evT(S.events[go[0]])||L('الزيارة دي','this visit'));
   if(!confirm((one?L(`نحذف ${one}؟`,`Delete ${one}?`):L(`نحذف ${go.length}؟`,`Delete ${go.length} entries?`))+(n?L(` عندهم ${n} زيارة مسجلة، وما حتظهر في التقرير.`,` They have ${n} recorded visits, which will no longer appear in reports.`):'')))return false;
   const before=JSON.stringify(S);
-  for(const i of go){if(isV(i))delete S.visits[i.slice(0,7)][i];else{delete S.doctors[i];delete S.sites[i];for(const d of Object.values(S.plan?.days||{}))for(const f of'dpr')if(d[f])d[f]=d[f].filter(x=>x!=i)}}
-  persist();if(go.some(isV))replan();undoS=before;tell(L(`اتحذف ${go.length}. `,`${go.length} deleted. `)+why,20000,true);return true}
+  for(const i of go){if(isV(i))delete S.visits[i.slice(0,7)][i];else{delete S.doctors[i];delete S.sites[i];delete S.events[i];for(const d of Object.values(S.plan?.days||{}))for(const f of'dpr')if(d[f])d[f]=d[f].filter(x=>x!=i)}}
+  persist();if(go.some(i=>isV(i)||/^e/.test(i)))replan();undoS=before;tell(L(`اتحذف ${go.length}. `,`${go.length} deleted. `)+why,20000,true);return true}
 $('undo').onclick=()=>{if(!undoS)return;S=load(undoS);persist();tell(L('رجعنا كل شي زي ما كان.','Everything is back as it was.'),6000);render()};
 function editVisit(k){curV=k;const v=has(k.slice(0,10),k.slice(11));if(!v)return;const x=visL().find(z=>z.id==k);$('vn').textContent=x.n;$('vd').value=k.slice(0,10);$('vt').value=v.note||'';$('ve').textContent='';
-  const i=k.slice(11),ph=S.sites[i]?.kind=='pharmacy';$('vs').value=shift(v);$('vp').value=v.prod||'';$('vr').value=v.rem||'';$('vor').value=v.order||'';$('vD').hidden=!S.doctors[i];$('vO').hidden=!ph;$('vtl').textContent=ph?L('رأي الصيدلية (Feedback)','Feedback'):L('ملاحظات (Remarks)','Remarks');prods();open('dVis')}
+  const i=k.slice(11),ph=S.sites[i]?.kind=='pharmacy';$('vs').value=shift(v);$('vp').value=v.prod||'';$('vr').value=v.rem||'';$('vm').value=(v.more||[]).join(', ');$('vor').value=v.order||'';$('vD').hidden=!S.doctors[i];$('vO').hidden=!ph;$('vtl').textContent=ph?L('رأي الصيدلية (Feedback)','Feedback'):L('ملاحظات (Remarks)','Remarks');prods();open('dVis')}
 // morning or evening: what was chosen, else the time it was ticked, unless that was on another day
 const shift=v=>v.shift||(v.late||!v.at?'':+v.at.slice(11,13)<12?'AM':'PM');
-function prods(){const o=(i,l)=>$(i).innerHTML=[...new Set(l.filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('');const u=Object.values(S.units);o('lpr',[...all().flatMap(([,v])=>[v.prod,v.rem]),...u.map(x=>x.msg)]);o('lun',u.map(x=>x.name))}
+function prods(){const o=(i,l)=>$(i).innerHTML=[...new Set(l.filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('');const u=Object.values(S.units);o('lpr',[...all().flatMap(([,v])=>[v.prod,v.rem,...v.more||[]]),...u.map(x=>x.msg)]);o('lun',u.map(x=>x.name))}
+/* ---- straight after a doctor is ticked: which medicines were presented, and whether to come back ---- */
+let pq=[],pD='',ps=[];
+const topP=()=>{const n={};for(const[,v]of all())for(const p of[v.prod,v.rem,...v.more||[]])if(p)n[p]=(n[p]||0)+1;return Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,14)};
+function askProd(ids,d){pq=ids.filter(i=>S.doctors[i]&&has(d,i));pD=d;if(pq.length)nextP()}
+function nextP(){const v=has(pD,pq[0]);ps=[v.prod,v.rem,...v.more||[]].filter(Boolean);$('pn').textContent=nm(S.doctors[pq[0]].name);$('pi').value='';$('pb').value='';$('pb').min=add(pD>today()?pD:today(),1);$('pall').hidden=pq.length<2;$('pall').textContent=L(`نفس الأدوية لكل الـ${pq.length}`,`Same medicines for all ${pq.length}`);chips();if(!$('dPr').open)open('dPr')}
+function chips(){$('pc').innerHTML=[...new Set([...ps,...topP()])].map(p=>`<button type="button" class="chip" data-p="${esc(p)}" aria-pressed="${ps.includes(p)}">${ps.includes(p)?`<b>${ps.indexOf(p)+1}</b>`:''}${esc(p)}</button>`).join('')}
+const addP=()=>{for(const p of $('pi').value.split(/[,،]/).map(x=>x.trim()))if(p&&!ps.includes(p))ps.push(p);$('pi').value='';chips()};
+$('pc').onclick=e=>{const p=e.target.closest('[data-p]')?.dataset.p;if(p==null)return;ps=ps.includes(p)?ps.filter(x=>x!=p):[...ps,p];chips()};
+$('padd').onclick=addP;$('pi').onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();addP()}};
+function saveP(every){addP();const back=$('pb').value,i0=pq[0];for(const i of every?pq:[i0]){const v=has(pD,i);if(!v)continue;const n={...v};delete n.prod;delete n.rem;delete n.more;if(ps[0])n.prod=ps[0];if(ps[1])n.rem=ps[1];if(ps[2])n.more=ps.slice(2);visit(pD,i,n)}
+  if(back){patch('events',{[uid('e')]:{kind:'rem',title:'',date:back,who:i0,made:stamp()}});replan();tell(L('بنذكرك ترجع لـ ','You will be reminded to go back to ')+nm(S.doctors[i0].name)+L(' يوم ',' on ')+sday(back)+'.',8000)}
+  pq=every?[]:pq.slice(1);if(pq.length)nextP();else $('dPr').close();render()}
+$('dPr').querySelector('form').onsubmit=e=>{e.preventDefault();saveP(false)};$('pall').onclick=()=>saveP(true);
+/* ---- events and reminders ---- */
+let curE=null;
+function editEv(id,who){curE=id;const x=S.events[id]||{kind:who&&S.doctors[who]?'rem':'event',date:day>=today()?day:today(),who},o=(l,t)=>`<optgroup label="${t}">${l.map(([i,x])=>[i,nm(x.name)+(S.doctors[i]?' · '+whoN(x.site):'')]).sort((a,b)=>a[1].localeCompare(b[1],lang)).map(([i,n])=>`<option value="${esc(i)}">${esc(n)}</option>`).join('')}</optgroup>`;
+  $('eW').innerHTML=`<option value="">${L('ما مربوط بزول','Nobody in particular')}</option>`+o(Object.entries(S.sites),L('الأماكن','Places'))+o(Object.entries(S.doctors),L('الدكاترة','Doctors'));
+  $('eK').value=x.kind;$('eT').value=x.title||'';$('eD').value=x.date;$('eH').value=x.time||'';$('eW').value=x.who||'';$('eN').value=x.note||'';$('eE').textContent='';$('ex').hidden=!id;open('dEv')}
+$('ex').onclick=()=>{if(remove([curE])){$('dEv').close();render()}};
 let curU=null;
 function editUnit(id){curU=id;lists();prods();const x=S.units[id]||{};for(const[i,f]of[['un','name'],['uh','hosp'],['ur','reg'],['um','med'],['uo','ho'],['ug','msg']])$(i).value=x[f]||'';$('ux').hidden=!id;open('dUnit')}
 $('un').addEventListener('change',()=>{const m=Object.values(S.units).find(x=>x.name==$('un').value);if(m&&!$('uh').value)$('uh').value=m.hosp});
@@ -383,7 +445,15 @@ const guess=n=>/عياد|clinic/i.test(n)?'clinic':/مستشف|مركز|hospital
 let fresh=null,atStop=null; // doctor just added (listed first), and the stop "Add doctor here" was pressed on
 let hereP=null; // where the rep is standing while registering a visited doctor
 let here=false,asVisit=false; // here: adding the place the rep is standing in
-function editSite(id){cur=id;here=false;lists();const x=S.sites[id]||{kind:'pharmacy'};$('sn').value=nm(x.name);$('sk').value=x.kind;$('sa').value=nm(x.area);$('sc').value=terrI(x.city);$('sl').value=hasLoc(x)?x.lat+', '+x.lng:'';$('se').textContent='';$('sg').hidden=!gps;$('sd').hidden=!id;$('st').hidden=!id||!['pharmacy','referral'].includes(x.kind);todayBtn('st',id);open('dSite')}
+function editSite(id){cur=id;here=false;lists();const x=S.sites[id]||{kind:'pharmacy'};$('sn').value=nm(x.name);$('sk').value=x.kind;$('sa').value=nm(x.area);$('sc').value=terrI(x.city);$('sl').value=hasLoc(x)?x.lat+', '+x.lng:'';$('se').textContent='';$('sg').hidden=!gps;$('sd').hidden=!id;$('st').hidden=!id||!['pharmacy','referral'].includes(x.kind);todayBtn('st',id);
+  $('sof').innerHTML=`<option value="">${L('صيدلية مستقلة','On its own')}</option>`+Object.entries(S.sites).filter(([i,s])=>s.kind!='pharmacy'&&i!=id).sort((a,b)=>nm(a[1].name).localeCompare(nm(b[1].name),lang)).map(([i,s])=>`<option value="${esc(i)}">${esc(nm(s.name)+' · '+nm(s.area))}</option>`).join('');
+  $('sof').value=par(id)||'';$('scl').value=x.cls||'';$('swho').value=x.who||'';$('stel').value=x.tel||'';kindF();open('dSite')}
+function kindF(){const p=$('sk').value=='pharmacy';$('phF').hidden=!p;$('sph').hidden=p||!cur;if(!p&&cur){const l=phOf(cur);$('spl').textContent=l.length?L('صيدلياته: ','Its pharmacies: ')+l.map(whoN).join(L('، ',', ')):L('ما عنده صيدلية مسجلة.','No pharmacy saved for it yet.')}telF()}
+function telF(){const n=waN($('stel').value);$('swa').hidden=!n;if(n){$('swa').href='https://wa.me/'+n;$('swa').textContent=L('افتح واتساب ','Open WhatsApp ')+'+'+n}$('ste').textContent=$('stel').value.trim()&&!n?L('الرقم ما كامل. اكتبه زي 0912345678 أو بمفتاح الدولة +249','That number is not complete. Write it like 0912345678, or with the country code, +249'):''}
+$('sk').addEventListener('change',kindF);$('stel').addEventListener('input',telF);
+$('sof').addEventListener('change',()=>{const p=S.sites[$('sof').value];if(p){$('sa').value=nm(p.area);$('sc').value=terrI(p.city);if(!$('sn').value)$('sn').value=L('صيدلية ','')+nm(p.name)+L('',' Pharmacy')}});
+function newPh(s){editSite(null);$('sk').value='pharmacy';$('sof').value=s;$('sof').dispatchEvent(new Event('change'));kindF()}
+$('sp').onclick=()=>{const s=cur;$('dSite').close();newPh(s)};
 function register(){editDoc(null);$('dl').textContent=L('بنقرأ موقعك…','Reading your location…');
   const live=()=>$('dDoc').open&&!cur;
   locate().then(p=>{if(!live())return;
@@ -412,10 +482,12 @@ function make(fixed){ // fixed: today's list was just chosen, so plan from tomor
   const keep=Object.fromEntries(Object.entries(old).filter(e=>e[0]<from));
   S.plan={start:c.start,len:c.len,days:{}};const{last,done}=stats();
   if(from>t&&keep[t])for(const i of keep[t].d)if(!has(t,i)){done[i]=(done[i]||0)+1;last[i]=t}
-  if(from>t&&keep[t]){for(const i of keep[t].p)done[i]=1;for(const i of keep[t].r||[])if(!has(t,i)){done[i]=(done[i]||0)+1;last[i]=t}}
+  if(from>t&&keep[t]){for(const i of keep[t].p)if(!has(t,i)){done[i]=(done[i]||0)+1;last[i]=t}for(const i of keep[t].r||[])if(!has(t,i)){done[i]=(done[i]||0)+1;last[i]=t}}
+  // a promised visit ("come back Monday") is already one of that doctor's visits, so the rest is planned after it
+  for(const[,e]of evs(e=>S.doctors[e.who]&&e.date>=t))if(!(from>t&&e.date==t&&keep[t]?.d.includes(e.who))){done[e.who]=(done[e.who]||0)+1;if(!(last[e.who]>e.date))last[e.who]=e.date}
   const{r,len}=fit(c,from,{docs:S.doctors,sites:flatSites(),done,last});c.len=len;
   setDoc('plan',{start:c.start,len:c.len,since:c.start>t?c.start:t,sig:sig(),days:{...keep,...r.days},info:info(r)})}
-const noGps=()=>L('ما قدرنا نقرأ موقعك. افتح إذن اللوكيشن للمتصفح.','Could not read your location. Allow location for this browser.');
+const noGps=()=>window.Android?L('ما قدرنا نقرأ موقعك. افتح إذن اللوكيشن للتطبيق.','Could not read your location. Allow location for this app.'):L('ما قدرنا نقرأ موقعك. افتح إذن اللوكيشن للمتصفح.','Could not read your location. Allow location for this browser.');
 function arrive(id){visit(today(),'@'+id,{at:stamp()});if(!gps||hasLoc(S.sites[id]))return; // first arrival teaches the place's location
   const n=nm(S.sites[id].name);tell(L('بنسجل لوكيشن ','Saving the location of ')+n+'…');
   locate().then(p=>{if(!S.sites[id])return tell('');
@@ -427,7 +499,7 @@ const DWELL=60000,skip=new Set;let dwell=null,lock=null;
 const awake=async()=>{try{lock=await navigator.wakeLock?.request('screen')}catch{}};
 function stopTrack(){navigator.geolocation.clearWatch(watch);watch=null;clearTimeout(dwell?.t);dwell=null;lock?.release().catch(()=>{});lock=null}
 function track(){if(watch){stopTrack();return}
-  awake();tell(L('خلي الصفحة مفتوحة والشاشة شغالة عشان التسجيل التلقائي يشتغل.','Keep this page open on screen for automatic check-in to work.'),8000);
+  awake();tell(L('خلي البرنامج مفتوح والشاشة شغالة عشان التسجيل التلقائي يشتغل.','Keep this open on screen for automatic check-in to work.'),8000);
   watch=navigator.geolocation.watchPosition(p=>{if(p.coords.accuracy>100)return;const me={lat:p.coords.latitude,lng:p.coords.longitude},t=today();
     const n=stops(t).filter(s=>hasLoc(S.sites[s.id])).map(s=>[km(me,S.sites[s.id]),s.id]).sort((a,b)=>a[0]-b[0])[0];
     const id=n&&n[0]<.2&&!has(t,'@'+n[1])&&!skip.has(t+n[1])?n[1]:null;
@@ -438,21 +510,22 @@ document.addEventListener('visibilitychange',()=>{if(watch&&!document.hidden)awa
 const toStop=i=>[...document.querySelectorAll('.stop')].find(x=>x.dataset.s==i)?.scrollIntoView({block:'start'});
 const A={
   day:b=>{day=add(day,+b.dataset.n)},now(){day=today()},go:b=>{day=b.dataset.d;view='today';scrollTo(0,0)},
-  tick(b){const i=b.dataset.i;if(!b.checked&&has(day,i)?.note&&!confirm(L('الزيارة دي فيها ملاحظة. لو لغيتها الملاحظة حتتمسح. نلغيها؟','This visit has a note. Undoing the visit deletes the note. Undo it?')))return;visit(day,i,b.checked?day==today()?{at:stamp()}:{at:day+'T12:00',late:1}:null);
-    if(S.doctors[i]&&(!S.plan?.days[day]?.d.includes(i)||day<today()&&day<S.plan.since))replan()}, // late: ticked on another day, so the time is not real
-  unit:b=>editUnit(b.dataset.i),pdf:()=>rPrint(),xls:()=>rCsv(),
+  tick(b){const i=b.dataset.i;if(!b.checked&&(has(day,i)?.note||has(day,i)?.prod||has(day,i)?.order)&&!confirm(L('الزيارة دي فيها تفاصيل مكتوبة. لو لغيتها التفاصيل حتتمسح. نلغيها؟','This visit has details written on it. Undoing the visit deletes them. Undo it?')))return;visit(day,i,b.checked?day==today()?{at:stamp()}:{at:day+'T12:00',late:1}:null);
+    if(S.doctors[i]&&(!S.plan?.days[day]?.d.includes(i)||day<today()&&day<S.plan.since))replan();if(b.checked&&S.doctors[i]){const d=day;setTimeout(()=>askProd([i],d))}}, // late: ticked on another day, so the time is not real
+  unit:b=>editUnit(b.dataset.i),pdf:()=>rPrint(),send:()=>sendPdf(),sendT:()=>sendText(),xls:()=>rCsv(),
   me(){tell(L('بنقرأ موقعك…','Reading your location…'));locate().then(p=>{pos=from0=p;near='@me';tell('');retarget(p);render()}).catch(()=>tell(noGps()))},
   order(){tell(L('بنقرأ موقعك…','Reading your location…'));locate().then(p=>{from0=p;tell(Object.values(S.sites).some(hasLoc)?'':L('لسه ما في لوكيشنات مسجلة، فالترتيب حيتحسن كل ما تسجل أماكن.','No places have a saved location yet. The order improves as you save them.'),8000);render()}).catch(()=>tell(noGps()))},
   show:b=>toStop(b.dataset.i),rep(){view='rep';rp.t='day';rp.d=today();scrollTo(0,0)},
+  aph:b=>newPh(b.dataset.i),ev:()=>editEv(null),evd(b){const i=b.dataset.i,before=JSON.stringify(S);patch('events',{[i]:{...S.events[i],done:stamp()}});if(S.doctors[S.events[i].who])replan();undoS=before;tell(L('خلص: ','Done: ')+evT(S.events[i]),12000,true)},
   adoc(b){editDoc(null,b.dataset.i);atStop=b.dataset.i},reg:()=>register(),lastD(){rp.d=lastDay()},newp(){editSite(null);here=true;$('sk').value='hospital';fillLoc()},bk:()=>backup(),
   arr:b=>{const i=b.dataset.i;if(has(day,'@'+i)){skip.add(day+i);visit(day,'@'+i,null)}else if(day==today())arrive(i);else visit(day,'@'+i,{at:day+'T12:00',late:1})},
   loc:b=>editSite(b.dataset.i),selOn(){sel=new Set},selOff(){sel=null},pick:b=>b.checked?sel.add(b.dataset.i):sel.delete(b.dataset.i),
   selAll(){sel=new Set(sel.size==shown.length?[]:shown)},selDel(){if(remove([...sel]))sel=null},
-  selCls(b){const o={};for(const i of sel)if(S.doctors[i])o[i]={...S.doctors[i],cls:b.dataset.c};const n=Object.keys(o).length;patch('doctors',o);replan();sel=null;tell(L(`${n} دكتور بقوا كلاس ${b.dataset.c}.`,`${n} doctors are now class ${b.dataset.c}.`)+(inPlan()?L(' البلان اتحدث.',' The plan was updated.'):''),8000)},
-  edit:b=>isV(b.dataset.i)?editVisit(b.dataset.i):S.doctors[b.dataset.i]?editDoc(b.dataset.i):editSite(b.dataset.i),
+  selCls(b){const o={};const p={};for(const i of sel)if(S.doctors[i])o[i]={...S.doctors[i],cls:b.dataset.c};else if(S.sites[i]?.kind=='pharmacy')p[i]={...S.sites[i],cls:b.dataset.c};const n=Object.keys(o).length+Object.keys(p).length;patch('doctors',o);patch('sites',p);replan();sel=null;tell(L(`${n} بقوا كلاس ${b.dataset.c}.`,`${n} are now class ${b.dataset.c}.`)+(inPlan()?L(' البلان اتحدث.',' The plan was updated.'):''),8000)},
+  edit:b=>S.events[b.dataset.i]?editEv(b.dataset.i):isV(b.dataset.i)?editVisit(b.dataset.i):S.doctors[b.dataset.i]?editDoc(b.dataset.i):editSite(b.dataset.i),
   note:b=>editVisit(day+'_'+b.dataset.i),
   addT:b=>{addT(b.dataset.i);replan()},set:()=>setF(),re(){make()},imp:()=>impO(),track};
-document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const k=b.dataset.a,i=b.dataset.i,card=!!b.closest('.go');A[k](b);if(['show','loc','edit','note','set','imp','me','newp','order','adoc','reg','pdf','xls','unit'].includes(k))return;render();if(i)[...document.querySelectorAll(`[data-a="${k}"]`)].find(x=>x.dataset.i==i)?.focus({preventScroll:true});if(k=='arr'&&card)toStop(i)});
+document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const k=b.dataset.a,i=b.dataset.i,card=!!b.closest('.go');A[k](b);if(['aph','ev','show','loc','edit','note','set','imp','me','newp','order','adoc','reg','pdf','send','sendT','xls','unit'].includes(k))return;render();if(i)[...document.querySelectorAll(`[data-a="${k}"]`)].find(x=>x.dataset.i==i)?.focus({preventScroll:true});if(k=='arr'&&card)toStop(i)});
 document.querySelector('nav').onclick=e=>{const v=e.target.dataset.v;if(v){view=v;if(v=='today')day=today();render()}};
 $('help').onclick=()=>{help=!help;keep('repHelp',help?null:'off');render()};
 $('lang').onclick=()=>{lang=lang=='ar'?'en':'ar';try{localStorage.repLang=lang}catch{}render()};
@@ -463,8 +536,9 @@ for(const i of['q','lk','ls'])$(i).addEventListener('input',()=>{lim=60;if(view=
 
 const impO=()=>{impT();open('dImp')};
 function parse(){const k=$('ik').value,o=[];for(const r of $('it').value.split(/\r?\n/)){if(!r.trim())continue;const c=r.split(r.includes('\t')?'\t':/[,،]/).map(x=>x.trim());if(!o.length&&/^(name|doctor|pharmacy|hospital|referral|clinic name|الاسم|اسم|الدكتور|الصيدلية|المستشفى)/i.test(c[0])&&(k!='doctor'||!/^[abc]$/i.test(c[1]||'')))  {if(k=='doctor'||/area|منطق/i.test(r))continue}
-  if(k=='doctor')o.push({name:c[0],cls:(c[1]||'').toUpperCase(),site:c[2],area:c[3],city:terr(c[4]||''),spec:c[5]||'',ok:terr(c[4]||'')&&c[0]&&/^[abc]$/i.test(c[1]||'')&&c[2]&&c[3]});else if(k=='loc'){const p=coords(c.slice(1).join(',')),ids=Object.keys(S.sites).filter(i=>norm(S.sites[i].name)==norm(c[0]));o.push({p,id:ids[0],ok:p&&ids.length==1})}else o.push({name:c[0],area:c[1],city:terr(c[2]||''),ok:c[0]&&c[1]&&terr(c[2]||'')})}return{k,o}}
+  if(k=='doctor')o.push({name:c[0],cls:(c[1]||'').toUpperCase(),site:c[2],area:c[3],city:terr(c[4]||''),spec:c[5]||'',ok:terr(c[4]||'')&&c[0]&&/^[abc]$/i.test(c[1]||'')&&c[2]&&c[3]});else if(k=='loc'){const p=coords(c.slice(1).join(',')),ids=Object.keys(S.sites).filter(i=>norm(S.sites[i].name)==norm(c[0]));o.push({p,id:ids[0],ok:p&&ids.length==1})}else o.push({name:c[0],area:c[1],city:terr(c[2]||''),ok:c[0]&&c[1]&&terr(c[2]||''),...k=='pharmacy'?{cls:/^[abc]$/i.test(c[3]||'')?c[3].toUpperCase():'',who:c[4]||'',tel:c[5]||'',at:c[6]||''}:{}})}return{k,o}}
 function impT(){const{k,o}=parse(),bad=o.map((x,i)=>x.ok?0:i+1).filter(Boolean);$('ih').textContent=k=='loc'?L('كل سطر: اسم المكان زي ما هو في قائمتك، ثم رقمين اللوكيشن. مثال: مستشفى الثورة, 15.6445, 32.4777','Each line: the place name exactly as in your list, then the two location numbers. Example: Hospital 1, 15.6445, 32.4777'):k=='doctor'?L('ترتيب الأعمدة: الاسم، الكلاس (A أو B أو C)، المستشفى أو العيادة، المنطقة، المدينة، التخصص','Column order: name, class (A, B or C), hospital or clinic, area, city, specialty'):L('ترتيب الأعمدة: الاسم، المنطقة، المدينة','Column order: name, area, city');
+  if(k=='pharmacy')$('ih').textContent+=L('، وبعدها لو موجودة: الكلاس، اسم المسؤول، رقمه، والمستشفى أو المركز التابعة ليه',', then if you have them: class, contact name, phone, and the hospital or centre it belongs to');
   if(k!='loc')$('ih').textContent+=L('. المدينة لازم تكون الخرطوم أو شمال أم درمان.','. The city must be Khartoum or North Omdurman.');
   const out=k=='loc'?0:o.filter(x=>x.city===null).length;
   $('ip').textContent=o.length?L(`${o.length-bad.length} جاهز للإضافة.`,`${o.length-bad.length} ready to add.`)+(bad.length?L(` ${bad.length} ناقص أو اسمه ما مطابق (صف ${bad.slice(0,8).join('، ')}) وما حيتضاف.`,` ${bad.length} incomplete or not matched (row ${bad.slice(0,8).join(', ')}) and will be skipped.`):'')+(out?L(` منهم ${out} بدون مدينة أو بره الخرطوم وشمال أم درمان.`,` ${out} of those have no city or are outside Khartoum and North Omdurman.`):''):''}
@@ -475,8 +549,9 @@ $('resetS').onclick=()=>{if(!confirm(L('نمسح تعديلاتك في التج�
 sub('dImp',()=>{const{k,o}=parse(),g=o.filter(x=>x.ok);if(!g.length){$('ip').textContent=L('ما في صفوف كاملة نضيفها.','There are no complete rows to add.');return false}if(mode=='demo'&&!confirm(L('إنت في القائمة التجريبية. نضيف الأسماء دي للتجربة، وما لقائمتك الحقيقية؟','You are in the sample list. Add these to the sample, not to your real list?')))return false;
   if(k=='loc'){patch('sites',Object.fromEntries(g.map(x=>[x.id,{...S.sites[x.id],...x.p}])));$('it').value='';return}
   const ps={},pd={},site=(n,a,c,kind)=>{const m={...S.sites,...ps};let i=findSite(n,a,m);if(!i){i=uid('s');ps[i]={name:n,area:a,city:c,kind}}return i};
-  for(const x of g)if(k=='doctor'){const s=site(x.site,x.area,x.city,guess(x.site)),m={...S.doctors,...pd},i=Object.keys(m).find(j=>norm(m[j].name)==norm(x.name)&&m[j].site==s)||uid('d');pd[i]={name:x.name,cls:x.cls,spec:x.spec,site:s}}else{const i=site(x.name,x.area,x.city,k),o=S.sites[i];if(k=='referral'&&o&&o.kind!=k)ps[i]={...o,kind:k}} // already saved as an ordinary clinic
-  if(Object.keys(ps).length)patch('sites',ps);if(Object.keys(pd).length)patch('doctors',pd);if(k=='doctor')replan();$('it').value='';view='list';$('lk').value=k});
+  for(const x of g)if(k=='doctor'){const s=site(x.site,x.area,x.city,guess(x.site)),m={...S.doctors,...pd},i=Object.keys(m).find(j=>norm(m[j].name)==norm(x.name)&&m[j].site==s)||uid('d');pd[i]={name:x.name,cls:x.cls,spec:x.spec,site:s}}else{const i=site(x.name,x.area,x.city,k),o=S.sites[i];if(k=='referral'&&o&&o.kind!=k)ps[i]={...o,kind:k};
+    if(k=='pharmacy'){const z=ps[i]||o,h=x.at&&Object.keys(S.sites).find(j=>S.sites[j].kind!='pharmacy'&&norm(S.sites[j].name)==norm(x.at)&&nm(S.sites[j].city)==nm(x.city)),add={};if(x.cls)add.cls=x.cls;if(x.who)add.who=x.who;if(waN(x.tel))add.tel=x.tel;if(h)add.of=h;if(z.kind=='pharmacy'&&Object.keys(add).length)ps[i]={...z,...add}}} // already saved as an ordinary clinic
+  if(Object.keys(ps).length)patch('sites',ps);if(Object.keys(pd).length)patch('doctors',pd);if(k=='doctor'||k=='pharmacy')replan();$('it').value='';view='list';$('lk').value=k});
 $('addD').onclick=()=>editDoc(null);$('addS').onclick=()=>editSite(null);
 sub('dDoc',()=>{const n=$('dp').value.trim(),a=$('da').value.trim();if(!$('dn').value.trim()||!n||!a)return false;let s=findSite(n,a);if(!s){s=uid('s');patch('sites',{[s]:{name:n,area:a,city:TERR[$('dci').value],kind:guess(n)}})}const old=!cur&&Object.keys(S.doctors).find(i=>S.doctors[i].site==s&&norm(S.doctors[i].name)==norm($('dn').value)),id=cur||old||uid('d');
   let m='';const was=cur&&S.doctors[cur].cls+S.doctors[cur].site;
@@ -487,9 +562,11 @@ sub('dDoc',()=>{const n=$('dp').value.trim(),a=$('da').value.trim();if(!$('dn').
     else if(atStop==s&&day==today()){addT(id);m=n+L(' اتضاف لمكانه في قائمة اليوم.',' was added to this place on today’s list.')}
     else{view='list';$('lk').value='doctor';$('q').value='';lim=60;scrollTo(0,0);if(!old)m=n+L(' اتحفظ، وهو أول واحد في القائمة.',' was saved and is first in the list.')}}
   if(asVisit&&hereP){if(!hasLoc(S.sites[s]))patch('sites',{[s]:{...S.sites[s],lat:hereP.lat,lng:hereP.lng}});if(!has(today(),'@'+s))visit(today(),'@'+s,{at:stamp()})}
-  if(asVisit){if(!has(today(),id))visit(today(),id,{at:stamp()});view='today';day=today()}
+  if(asVisit){if(!has(today(),id))visit(today(),id,{at:stamp()});view='today';day=today();if(!phAfter)setTimeout(()=>askProd([id],today()))}
+  if(phAfter)setTimeout(()=>newPh(s));
   if(!cur||was!=S.doctors[id].cls+S.doctors[id].site){replan();if(cur&&inPlan())m=nm(S.doctors[id].name)+L(' اتعدل والبلان اتحدث.',' was changed and the plan updated.');const x=nextV(id);if(x)m+=L(' الزيارة الجاية: ',' Next visit: ')+sday(x)+'.'}
   if(m)tell(m,10000)});
+let phAfter=false;$('dph').onclick=()=>{phAfter=true;$('dDoc').querySelector('form').requestSubmit();phAfter=false};
 $('dv').onclick=()=>{asVisit=true;$('dDoc').querySelector('form').requestSubmit();asVisit=false};
 $('dd').onclick=()=>{if(remove([cur])){$('dDoc').close();render()}};
 function addT(cur){const t=today(),p=planOr(),x=p.days[t]||{d:[],p:[]};const f=S.sites[cur]?S.sites[cur].kind=='referral'?'r':'p':'d',l=x[f]||[];if(!l.includes(cur))setDoc('plan',{...p,days:{...p.days,[t]:{...x,[f]:[...l,cur]}}})}
@@ -498,10 +575,15 @@ $('bkUp').onclick=backup;$('bkIn').onclick=()=>$('bkF').click();$('bkF').onchang
 $('dt').onclick=()=>{toggleT(cur);$('dDoc').close();view='today';day=today();render()};
 $('today').addEventListener('change',e=>{if(e.target.id=='near'){near=e.target.value;if(near)retarget(near=='@me'?pos:null);render();$('near').focus({preventScroll:true})}});
 sub('dSite',()=>{const n=$('sn').value.trim(),a=$('sa').value.trim(),t=$('sl').value.trim();if(!n||!a)return false;const p=t?coords(t):null;if(t&&!p){$('se').textContent=L('ما لقينا أرقام اللوكيشن. الرابط القصير ما بينفع، انسخ الأرقام نفسها زي 15.6445, 32.4777','No coordinates found. Short links don’t work; copy the numbers themselves, like 15.6445, 32.4777');return false}
-  const old=!cur&&findSite(n,a),id=cur||old||uid('s'),t0=today();
+  const ph=$('sk').value=='pharmacy',of=ph?$('sof').value:'',o0=!cur&&findSite(n,a),old=o0&&(!ph||S.sites[o0].kind!='pharmacy'||(par(o0)||'')==of)?o0:null,id=cur||old||uid('s'),t0=today(),was=S.sites[id]&&JSON.stringify([S.sites[id].kind,S.sites[id].of||'',S.sites[id].cls||'']);
+  if(ph&&$('stel').value.trim()&&!waN($('stel').value)){telF();$('stel').focus();return false}
   if(old){if($('sk').value!='referral')$('sk').value=S.sites[old].kind;tell(n+L(' محفوظ من قبل، فما كررناه.',' was already saved, so it was not added twice.'),8000)}
   if(here&&!cur){visit(t0,'@'+id,{at:stamp()});if(['pharmacy','referral'].includes($('sk').value))visit(t0,id,{at:stamp()});else setTimeout(()=>editDoc(null,id))}
-  patch('sites',{[id]:{name:n,kind:$('sk').value,area:a,city:TERR[$('sc').value],lat:p?p.lat:old?S.sites[old].lat??'':'',lng:p?p.lng:old?S.sites[old].lng??'':''}})});
+  const own={...S.sites[id]};for(const f of['of','cls','who','tel'])delete own[f];if($('sk').value=='pharmacy')for(const[f,v]of[['of',of],['cls',$('scl').value],['who',$('swho').value.trim()],['tel',$('stel').value.trim()]])if(v)own[f]=v;
+  patch('sites',{[id]:{...own,name:n,kind:$('sk').value,area:a,city:TERR[$('sc').value],lat:p?p.lat:old?S.sites[old].lat??'':'',lng:p?p.lng:old?S.sites[old].lng??'':''}});
+  if(ph&&was!=JSON.stringify(['pharmacy',own.of||'',own.cls||'']))replan();if(of&&!cur)tell(n+L(' اتحفظت، وبتظهر مع ',' was saved and comes up with ')+whoN(of)+'.',8000)});
+sub('dEv',()=>{const w=$('eW').value,t=$('eT').value.trim();if(!t&&!w){$('eE').textContent=L('اكتب الموضوع، أو اختار دكتور أو مكان.','Write what it is, or choose a doctor or place.');return false}
+  const o=S.events[curE]||{},e={kind:$('eK').value,title:t,date:$('eD').value,time:$('eH').value,who:w,note:$('eN').value.trim(),made:o.date==$('eD').value&&o.made||stamp()};if(o.done&&o.date==e.date)e.done=o.done;patch('events',{[curE||uid('e')]:e});if(S.doctors[w]||S.doctors[o.who])replan();tell(L('اتحفظ ليوم ','Saved for ')+sday(e.date)+'.',6000)});
 $('sg').onclick=fillLoc;
 $('sd').onclick=()=>{if(Object.values(S.doctors).some(d=>d.site==cur)){$('se').textContent=L('في دكاترة مربوطين بالمكان ده. انقلهم أو احذفهم أول.','Doctors are linked to this place. Move or delete them first.');return}if(remove([cur])){$('dSite').close();render()}};
 $('dSet').oninput=capT;
@@ -511,10 +593,10 @@ sub('dVis',()=>{const o=curV.slice(0,10),i=curV.slice(11),d=$('vd').value,v=has(
   if(d!=o&&d>today())return no(L('ما بينفع تاريخ لسه ما جا.','The date cannot be in the future.'));
   if(d!=o&&has(d,i))return no(L('في زيارة لنفس الاسم في اليوم ده.','There is already a visit to them on that day.'));
   const n={...v,note:$('vt').value.trim()};n.shift=$('vs').value;
-  if(S.doctors[i]){n.prod=$('vp').value.trim();n.rem=$('vr').value.trim()}else n.order=$('vor').value.trim();
+  if(S.doctors[i]){n.prod=$('vp').value.trim();n.rem=$('vr').value.trim();n.more=$('vm').value.split(/[,،]/).map(x=>x.trim()).filter(Boolean);if(!n.more.length)delete n.more}else n.order=$('vor').value.trim();
   for(const f of['note','shift','prod','rem','order'])if(!n[f])delete n[f];if(d!=o){n.at=d+'T12:00';n.late=1;visit(o,i,null)}visit(d,i,n);tell(L('الزيارة اتعدلت.','Visit updated.'),6000)});
 sub('dUnit',()=>{const g=i=>$(i).value.trim();if(!g('un')||!g('uh'))return false;patch('units',{[curU||uid('u')]:{date:S.units[curU]?.date||rDay0(),name:g('un'),hosp:g('uh'),reg:g('ur'),med:g('um'),ho:g('uo'),msg:g('ug')}})});
-$('exp').onclick=()=>{const rows=[['date','time','name','type','class','place','area','city','note','am_pm','main_product','reminder','order']];for(const[k,v]of all().sort((a,b)=>a[0].localeCompare(b[0]))){let id=k.slice(11),ar=id[0]=='@';if(ar)id=id.slice(1);const d=S.doctors[id],s=d?S.sites[d.site]||{}:S.sites[id];if(!s)continue;rows.push([k.slice(0,10),v.late?'':v.at?.slice(11,16),nm((d||s).name),ar?'arrival':d?'doctor':s.kind,d?.cls,nm(s.name),nm(s.area),nm(s.city),v.note,...ar?[]:[shift(v),v.prod,v.rem,v.order]])}
+$('exp').onclick=()=>{const rows=[['date','time','name','type','class','place','area','city','note','am_pm','main_product','reminder','other_products','order']];for(const[k,v]of all().sort((a,b)=>a[0].localeCompare(b[0]))){let id=k.slice(11),ar=id[0]=='@';if(ar)id=id.slice(1);const d=S.doctors[id],s=d?S.sites[d.site]||{}:S.sites[id];if(!s)continue;rows.push([k.slice(0,10),v.late?'':v.at?.slice(11,16),nm((d||s).name),ar?'arrival':d?'doctor':s.kind,d?.cls,nm(s.name),nm(s.area),nm(s.city),v.note,...ar?[]:[shift(v),v.prod,v.rem,(v.more||[]).join(', '),v.order]])}
   save('visits.csv',toCsv(rows),'text/csv')};
 const toCsv=rows=>'\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"').join(',')).join('\r\n');
 setInterval(()=>{if(today()!=seen){if(day==seen)day=today();seen=today();from0=null;morning();render()}},30000);
@@ -522,5 +604,40 @@ connect();
 if(gps)navigator.permissions?.query({name:'geolocation'}).then(p=>p.state=='granted'&&locate().then(p=>{from0=p;render()})).catch(()=>{});
 addEventListener('storage',e=>{if(e.key==slot()&&e.newValue)connect(mode)}); // same planner open in another tab
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ---- the home screen widget: find the place, then tick who was seen ---- */
+const dH=document.createElement('dialog');dH.id='dHere';document.body.append(dH);
+const hBtn=(a,t,c='')=>`<button type="button" data-h="${esc(a)}" class="${c}" style="width:100%">${esc(t)}</button>`,hX=()=>hBtn('x',L('إلغاء','Cancel'),'q');
+let hP=null,hS=null;
+const hShow=h=>{dH.innerHTML='<form style="display:grid;gap:10px">'+h+'</form>';if(!dH.open)dH.showModal();dH.scrollTop=0};
+window.repArrive=()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());view='today';day=today();render();scrollTo(0,0);hP=hS=null;
+  hShow(`<h2>${L('بنحدد موقعك…','Finding where you are…')}</h2>`+hX());
+  locate().then(p=>{if(!dH.open||hS)return;hP=p;hPick()}).catch(()=>{if(dH.open&&!hS)hPick()})};
+function hPick(){
+  const all=Object.entries(S.sites).filter(e=>!par(e[0])),good=hP&&hP.acc<=100,near=good?all.filter(e=>hasLoc(e[1])).map(e=>[km(hP,e[1]),e[0]]).filter(x=>x[0]<.2).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).slice(0,8):[];
+  if(near.length==1)return hWho(near[0]);
+  const td=stops(today()).map(s=>s.id).filter(i=>!near.includes(i)&&(!good||!hasLoc(S.sites[i])));
+  const b=i=>hBtn('s:'+i,nm(S.sites[i].name)+' · '+nm(S.sites[i].area));
+  hShow(`<h2>${L('إنت وين؟','Where are you?')}</h2>`+(hP?good?'':`<p class="mut">${L(`الـGPS ما دقيق (${hP.acc} متر). اختار المكان بنفسك.`,`GPS is only accurate to ${hP.acc} m. Choose the place yourself.`)}</p>`:`<p class="mut">${esc(noGps())}</p>`)
+    +near.map(b).join('')+(td.length?`<p class="mut">${good?L('أماكن اليوم اللي ما عندها لوكيشن:','Today’s places with no saved location:'):L('أماكن اليوم:','Today’s places:')}</p>`+td.map(b).join(''):'')+hBtn('new',L('مكان جديد','A new place'),'p')+hX())}
+function hWho(i){hS=i;const s=S.sites[i],t=today(),one=s.kind=='pharmacy'||s.kind=='referral',pl=S.plan?.days?.[t]?.d||[];
+  const ds=Object.entries(S.doctors).filter(e=>e[1].site==i).sort((a,b)=>pl.includes(b[0])-pl.includes(a[0])||a[1].cls.localeCompare(b[1].cls)||nm(a[1].name).localeCompare(nm(b[1].name),lang));
+  const li=(id,n,sub,on)=>`<div class="v"><label><input type="checkbox" value="${esc(id)}" ${on?'checked':''}><span style="flex:1">${esc(n)}<small>${esc(sub)}</small></span></label></div>`;
+  hShow(`<h2>${esc(nm(s.name))}</h2><p class="mut">${esc(place(s))}</p>`+(one?li(i,s.kind=='pharmacy'?L('زرت الصيدلية','Pharmacy visited'):L('زرت عيادة التحويل','Referral clinic visited'),'',true):'')
+    +(ds.length?`<p>${L('قابلت منو؟','Who did you see?')}</p>`+ds.map(([id,d])=>li(id,nm(d.name),[d.cls,nm(d.spec),pl.includes(id)?L('في بلان اليوم','in today’s plan'):''].filter(Boolean).join(' · '),has(t,id))).join(''):'')
+    +phOf(i).map(p=>li(p,whoN(p),[L('صيدلية المكان','Pharmacy here'),S.sites[p].cls,phSub(p,stats().done)].filter(Boolean).join(' · '),has(t,p))).join('')
+    +hBtn('ok',L('احفظ','Save'),'p')+(s.kind=='pharmacy'?'':hBtn('doc',L('أضف دكتور جديد هنا','Add a new doctor here')))+hBtn('other',L('ده ما المكان','This is not the place'),'q')+hX())}
+let hNew=[];
+function hSave(){const t=today(),s=S.sites[hS];hNew=[];if(!s)return;
+  if(hP&&hP.acc<=100&&!hasLoc(s))patch('sites',{[hS]:{...s,lat:hP.lat,lng:hP.lng}});
+  if(!has(t,'@'+hS))visit(t,'@'+hS,{at:stamp()});
+  for(const c of dH.querySelectorAll('input'))if(c.checked&&!has(t,c.value)){visit(t,c.value,{at:stamp()});if(S.doctors[c.value])hNew.push(c.value)}
+  render()}
+dH.addEventListener('submit',e=>e.preventDefault());
+dH.addEventListener('click',e=>{const a=e.target.closest('[data-h]')?.dataset.h;if(!a)return;
+  if(a=='x')return dH.close();if(a.startsWith('s:'))return hWho(a.slice(2));
+  if(a=='other'){const o=hS;hS=null;const near=hP&&hP.acc<=100&&Object.entries(S.sites).filter(x=>x[0]!=o&&hasLoc(x[1])&&km(hP,x[1])<.2);
+    if(near&&near.length)return hPick();dH.close();return A.newp()}
+  if(a=='new'){dH.close();return A.newp()}
+  hSave();const i=hS;dH.close();if(a=='doc'){editDoc(null,i);atStop=i}else{tell(L('الزيارة اتسجلت: ','Visit recorded: ')+nm(S.sites[i].name),6000);askProd(hNew,today())}});
 window.__rep={get S(){return S},get mode(){return mode}};
 }

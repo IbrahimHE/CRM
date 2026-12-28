@@ -1,10 +1,13 @@
-// Pure planner: dates 'YYYY-MM-DD', docs {id:{cls,site}}, sites {id:{kind,area,city,lat,lng}}
+// Pure planner: dates 'YYYY-MM-DD', docs {id:{cls,site}}, sites {id:{kind,area,city,lat,lng,of,cls}} (of: the place a pharmacy belongs to)
 const D0=s=>{const[a,b,c]=s.split('-').map(Number);return Date.UTC(a,b-1,c)/864e5};
 const km=(a,b)=>{const r=Math.PI/180,x=(b.lng-a.lng)*r*Math.cos((a.lat+b.lat)/2*r),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371};
 const hasLoc=s=>s&&typeof s.lat=='number'&&typeof s.lng=='number';
+const phNeed=s=>s.cls=='A'?2:1; // pharmacy visits wanted in one plan
 function buildPlan({docs,sites,dates,per,pper,rper=0,freq,done={},last={},max=Infinity}){
-  const N=dates.length,key=s=>(s.city||'')+'|'+(s.area||''),areas={};
-  for(const id in sites){const s=sites[id],k=key(s),a=areas[k]??={k,city:s.city||'',pts:[],docs:[],ph:[]};if(hasLoc(s))a.pts.push(s);if(s.kind=='pharmacy'&&!done[id])a.ph.push(id)}
+  const N=dates.length,span=N?D0(dates[N-1])-D0(dates[0])+1:1,staffed=new Set(Object.values(docs).map(d=>d.site)),again=Math.max(7,Math.floor(span*.4)),key=s=>(s.city||'')+'|'+(s.area||''),areas={};
+  for(const id in sites){const s=sites[id],k=key(s),a=areas[k]??={k,city:s.city||'',pts:[],docs:[],ph:[]};if(hasLoc(s))a.pts.push(s);// a place's own pharmacy is seen with that place's doctors; the others are stops of their own, class A twice
+    const n=phNeed(s)-(done[id]||0);if(s.kind=='pharmacy'&&!(s.of&&sites[s.of]&&staffed.has(s.of))&&n>0)a.ph.push({id,n,o:s.cls?'ABC'.indexOf(s.cls):3,after:done[id]&&last[id]?D0(last[id])+again:0})}
+  for(const a of Object.values(areas))a.ph.sort((x,y)=>x.o-y.o);
   for(const a of Object.values(areas))if(a.pts.length)a.mid={lat:a.pts.reduce((t,p)=>t+p.lat,0)/a.pts.length,lng:a.pts.reduce((t,p)=>t+p.lng,0)/a.pts.length};
   const far=(a,b)=>a===b?0:a.city!==b.city?1e4:a.mid&&b.mid?km(a.mid,b.mid):50;
   const rank=(c,k)=>'ABC'.indexOf(c)*100+k; // when there is not enough room: every A visit, then B, then C
@@ -15,10 +18,10 @@ function buildPlan({docs,sites,dates,per,pper,rper=0,freq,done={},last={},max=In
   const keep={},rem={},ls={...last};for(const w of want.slice(0,cap))rem[w.id]=keep[w.id]=(keep[w.id]||0)+1;
   for(const id in keep)areas[key(sites[docs[id].site])].docs.push(id);
   const refs=Object.keys(sites).filter(id=>sites[id].kind=='referral'),rn={},rl={};for(const id of refs){rn[id]=done[id]||0;rl[id]=last[id]}
-  const days={},span=N?D0(dates[N-1])-D0(dates[0])+1:1;
+  const days={};
   dates.forEach((date,i)=>{
     // even share of what is left over the days left, never above the daily limit
-    const t=D0(date),score={},q=Math.min(per,Math.ceil(Object.values(rem).reduce((a,b)=>a+b,0)/(N-i)));
+    const t=D0(date),ready=a=>a.ph.filter(x=>x.after<=t).length,score={},q=Math.min(per,Math.ceil(Object.values(rem).reduce((a,b)=>a+b,0)/(N-i)));
     for(const id in rem){if(!rem[id])continue;const gap=N/keep[id],min=Math.max(1,Math.floor(span/keep[id]*.65));
       if(ls[id]&&t-D0(ls[id])<min)continue;
       const due=(keep[id]-rem[id])*gap;let u=(i+1-due)/gap;if(rem[id]>1&&(rem[id]-1)*min>=D0(dates[N-1])-t-3)u+=3;
@@ -26,11 +29,11 @@ function buildPlan({docs,sites,dates,per,pper,rper=0,freq,done={},last={},max=In
     const top=a=>a.docs.filter(d=>d in score).sort((x,y)=>score[y]-score[x]).slice(0,q);
     let best=null,bs=0;for(const a of Object.values(areas)){const s=top(a).reduce((x,d)=>x+score[d],0);if(s>bs){bs=s;best=a}}
     const d=[],p=[];
-    if(!best)best=Object.values(areas).filter(a=>a.ph.length).sort((a,b)=>b.ph.length-a.ph.length)[0];
+    if(!best)best=Object.values(areas).filter(ready).sort((a,b)=>ready(b)-ready(a))[0];
     if(best){const near=Object.values(areas).filter(a=>far(best,a)<1e4).sort((a,b)=>far(best,a)-far(best,b));
       for(const a of near)for(const id of top(a))if(d.length<q){d.push(id);rem[id]--;ls[id]=date}
       const used=new Set(d.map(id=>key(sites[docs[id].site])));near.sort((a,b)=>used.has(b.k)-used.has(a.k));
-      for(const a of near)while(p.length<pper&&a.ph.length)p.push(a.ph.shift())}
+      for(const a of near)while(p.length<pper&&ready(a)){const x=a.ph.splice(a.ph.findIndex(x=>x.after<=t),1)[0];p.push(x.id);if(--x.n)a.ph.push({...x,after:t+again})}}
     // referral clinics: in the day's areas first, then the least visited; a week apart when possible, never under 3 days
     const tired=i=>rl[i]&&t-D0(rl[i])<7?1:0,r=[],here=new Set(d.map(id=>key(sites[docs[id].site])));
     while(r.length<rper){const near=z=>best?here.has(key(z))||key(z)==best.k?0:far(best,areas[key(z)]):0;
@@ -52,7 +55,7 @@ function buildPlan({docs,sites,dates,per,pper,rper=0,freq,done={},last={},max=In
   for(let n=0,go=true;go&&n<200;n++){go=false;const by=[...dates].sort((a,b)=>days[a].d.length-days[b].d.length);
     out:for(const x of by)for(const y of [...by].reverse()){if(days[y].d.length-days[x].d.length<2)break;
       const id=days[y].d.find(i=>fits(i,x,y));if(id){days[y].d.splice(days[y].d.indexOf(id),1);days[x].d.push(id);go=true;break out}}}
-  const left=Object.values(rem).reduce((a,b)=>a+b,0),pleft=Object.values(areas).reduce((t,a)=>t+a.ph.length,0);
+  const left=Object.values(rem).reduce((a,b)=>a+b,0),pleft=Object.values(areas).reduce((t,a)=>t+a.ph.reduce((n,x)=>n+x.n,0),0);
   const rshort=refs.length?dates.filter(x=>days[x].r.length<rper).length:0;
   return{days,need,cap,cut,left,pleft,rshort}
 }
