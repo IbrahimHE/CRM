@@ -59,7 +59,8 @@ Keep the folder together: `index.html` does not work without `css` and `js`.
 
 ## Your data
 
-- Everything stays in the browser on that device. Nothing is uploaded and devices do not sync.
+- Everything stays in the browser on that device, unless **Lists > Automatic copy to the developer** is switched on there with a connection code. It then sends the list and visits after each change, until **Stop sending** is pressed. The code is a secret: never put it in this repository.
+- Devices do not share one list: each phone or browser has its own.
 - Clearing the browser's data deletes it. Use **Lists > Backup, download and sample list > Back up everything** every week.
 - Never add lists, reports, photos or backups to this repository: it is public.
 - Do not record patient details.

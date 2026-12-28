@@ -60,7 +60,7 @@ let tellT;
 let undoS=null; // everything as it was before the last deletion; any later change drops it
 const tell=(t,ms,u)=>{clearTimeout(tellT);$('undo').hidden=!u;$('msg').hidden=!t;$('msgT').textContent=t||'';if(ms)tellT=setTimeout(()=>tell(''),ms)};
 const slot=()=>mode=='demo'?'repSample':'repData'; // the sample never touches the real list
-function persist(){undoS=null;$('undo').hidden=true;try{localStorage[slot()]=JSON.stringify(S)}catch{tell(L('آخر تعديل ما اتحفظ في الجهاز ده. نزّل نسخة احتياطية هسه.','The last change was not saved on this device. Back up now.'))}}
+function persist(){undoS=null;$('undo').hidden=true;try{localStorage[slot()]=JSON.stringify(S);if(mode=='local')localStorage.repRev=(+localStorage.repRev||0)+1}catch{tell(L('آخر تعديل ما اتحفظ في الجهاز ده. نزّل نسخة احتياطية هسه.','The last change was not saved on this device. Back up now.'))}}
 const patch=(name,o)=>{for(const k in o)o[k]===null?delete S[name][k]:S[name][k]=o[k];persist()};
 const setDoc=(name,v)=>{S[name]=v;persist()};
 const visit=(date,id,v)=>{const m=date.slice(0,7),k=date+'_'+id;S.visits[m]??={};v?S.visits[m][k]=v:delete S.visits[m][k];persist()};
@@ -81,7 +81,7 @@ function connect(m){
 function use(m){keep('repUse',m=='demo'?'sample':'real');tell('');if(m=='local')navigator.storage?.persist?.().catch(()=>{});connect(m)}
 function save(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 const lastBk=()=>{try{return localStorage.repBackup||''}catch{return''}};
-const bkDue=()=>mode=='local'&&(lastBk()?D0(today())-D0(lastBk())>=7:all().length>=10);
+const bkDue=()=>mode=='local'&&!(syOn()&&kept('repSentAt')&&D0(today())-D0(kept('repSentAt').slice(0,10))<7)&&(lastBk()?D0(today())-D0(lastBk())>=7:all().length>=10);
 function backup(){
   if(mode=='demo'){tell(L('دي بيانات تجريبية، ما في شي نحفظه لسه.','This is sample data, so there is nothing to back up yet.'),6000);return}
   save('rep-backup-'+today()+'.json',JSON.stringify(S),'application/json');try{localStorage.repBackup=today()}catch{}render()}
@@ -91,6 +91,25 @@ async function restore(file){let s; // a backup is always real data
   if(mode=='local'&&!isEmpty(S)&&!confirm(L(`النسخة فيها ${n} دكتور، وحتمسح كل البيانات الموجودة هسه وتحل محلها. نواصل؟`,`This backup has ${n} doctors. It will replace everything here now. Continue?`)))return;
   S=s;mode='local';persist();tell(L('النسخة رجعت.','Backup restored.'),6000);render()}
 
+/* ---- automatic copy to the app's developer. Off until a connection code is pasted on this device; the code is never in these files ---- */
+const CODE=/^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec#[\w-]{20,}$/;
+let syBusy=false,syErr='',syNext=0;
+const syOn=()=>CODE.test(kept('repTo')||''),syDirty=()=>!kept('repSentAt')||kept('repRev')!=kept('repSentRev');
+async function sync(now){ // the real list only, a little after each change, and again later when there is no internet
+  if(!syOn()||syBusy||!now&&(!syDirty()||Date.now()<syNext))return;
+  let d;try{d=load(kept('repData'));if(isEmpty(d))return}catch{return}
+  const to=kept('repTo'),[url,key]=to.split('#'),rev=kept('repRev');syBusy=true;syErr='';syShow();
+  try{const j=await(await fetch(url,{method:'POST',body:JSON.stringify({key,sent:stamp(),data:d}),signal:AbortSignal.timeout(60000)})).json();
+    if(!j.ok)syErr=j.why=='key'?'key':'srv';else if(kept('repTo')==to){keep('repSentRev',rev);keep('repSentAt',stamp())}}
+  catch{syErr='net'}
+  syBusy=false;syNext=Date.now()+(syErr?3e5:12e4);syShow()}
+function syShow(){const on=syOn(),at=kept('repSentAt'),w=at?fmt(dt(at.slice(0,10)),{day:'numeric',month:'short'})+' '+at.slice(11,16):'';
+  $('syT').textContent=L('نسخة تلقائية للمطور: ','Automatic copy to the developer: ')+(on?L('شغالة','on'):L('مقفولة','off'));$('syIn').hidden=on;$('syNow').hidden=$('syOff').hidden=!on;
+  $('syS').textContent=!on?'':(syBusy?L('بنرسل…','Sending…'):syErr=='key'?L('الكود ما صحيح. وقّف وأدخل كود جديد.','The code was not accepted. Stop, then enter a new one.'):syErr=='srv'?L('الاستقبال فيه مشكلة. بنحاول تاني.','The receiving side had a problem. It will try again.'):syErr?L('ما في نت. بنحاول تاني براه.','No internet. It will try again by itself.'):syDirty()?L('في تعديلات لسه بتترسل.','Recent changes are about to be sent.'):L('كل شي وصل.','Everything has been sent.'))+(w?L(' آخر إرسال: ',' Last sent: ')+w+'.':'')}
+$('syGo').onclick=()=>{const c=$('syC').value.trim();if(!CODE.test(c)){$('syS').textContent=L('الكود ده ما كامل. انسخه كله زي ما وصلك.','That code is not complete. Copy all of it, exactly as you received it.');return}
+  keep('repTo',c);keep('repSentAt',null);keep('repSentRev',null);$('syC').value='';sync(true);syShow()};
+$('syNow').onclick=()=>sync(true);$('syOff').onclick=()=>{keep('repTo',null);keep('repSentAt',null);syErr='';syShow()};
+setInterval(()=>sync(),30000);addEventListener('online',()=>{syNext=0;sync()});
 /* ---- helpers ---- */
 const all=()=>Object.values(S.visits).flatMap(m=>Object.entries(m));
 function stats(){const last={},done={},c=S.plan||S.settings,end=add(c.start,c.len);for(const[k,v]of all()){const d=k.slice(0,10),id=k.slice(11);if(id.startsWith('@'))continue;if(!last[id]||d>last[id])last[id]=d;if(d>=c.start&&d<end)done[id]=(done[id]||0)+1}return{last,done}}
@@ -141,7 +160,7 @@ function parseDays(t){const W=[/^(sun|(ال)?ا?حد)/,/^(mon|(ال)?ا?[تث]ن
 // the next planned visit to a doctor, after day ex; and the same in words, or why there is none
 const inPlan=()=>S.plan&&today()>=S.plan.start&&today()<add(S.plan.start,S.plan.len),sday=d=>fmt(dt(d),{weekday:'short',day:'numeric',month:'short'});
 const nextV=(i,ex='')=>[...Object.keys(S.plan?.days||{}).filter(d=>S.plan.days[d].d.includes(i)),...promised(i,today())].filter(d=>d>=today()&&d>ex&&!has(d,i)).sort()[0];
-function nextT(i,ex,only){const n=nextV(i,ex);if(n)return L('الزيارة الجاية ','next visit ')+sday(n);if(only||!inPlan()||!S.doctors[i])return'';
+function nextT(i,ex,only){if(!built()&&!promised(i,today()).length)return'';const n=nextV(i,ex);if(n)return L('الزيارة الجاية ','next visit ')+sday(n);if(only||!built()||!inPlan()||!S.doctors[i])return'';
   const f=FR()[S.doctors[i].cls]||0,k=stats().done[i]||0;
   if(k<f&&never(S.doctors[i]))return L('أيامه كلها أيام إجازتك','works only on your days off');
   return k>=f?L('زياراته في البلان ده كملت','all visits in this plan done'):missed()?L('الزيارة الجاية لسه ما اتحددت، اضغط "وزّع الباقي"','next visit not set yet, press Rearrange the days left'):L('ما فضل يوم مناسب ليه في البلان ده','no suitable day left in this plan')}
@@ -152,7 +171,7 @@ const replan=()=>{if(inPlan()&&(S.plan.sig!=null||S.plan.info?.need>0))make(true
 const pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
 
 // planned but not made since the last (re)plan; an extra visit to the same doctor makes up for one
-function missed(){const c=S.plan,t=today(),n={};if(!c)return 0;const from=c.since||c.start,td=c.days[t]?.d||[];
+function missed(){const c=S.plan,t=today(),n={};if(!built())return 0;const from=c.since||c.start,td=c.days[t]?.d||[];
   for(const d in c.days)if(d>=from&&d<t)for(const i of c.days[d].d)if(S.doctors[i])n[i]=(n[i]||0)+1;
   for(const[k]of all()){const d=k.slice(0,10),i=k.slice(11);if(n[i]&&d>=from&&(d<t||d==t&&!td.includes(i)))n[i]--}
   return Object.values(n).reduce((a,b)=>a+b,0)}
@@ -164,9 +183,7 @@ const sig=()=>{let h=0;for(const c of Object.keys(S.doctors).sort().map(i=>i+S.d
 const extra=()=>all().some(([k])=>{const d=k.slice(0,10),i=k.slice(11);return S.doctors[i]&&d>=S.plan.since&&d<today()&&!S.plan.days[d]?.d.includes(i)});
 function morning(){const t=today(),mk=mode=='demo'?'repMorningS':'repMorning';
   if(kept(mk)==t)return;keep(mk,t);
-  if(!built()&&Object.keys(S.doctors).length){ // doctors collected while working: plan their next visits without being asked
-    if(t>=add(S.settings.start,S.settings.len))S.settings.start=t;make();
-    return tell(L('عملنا ليك بلان من الدكاترة السجلتهم. تقدر تغيّر الإعدادات من صفحة البلان.','A plan was built from the doctors you registered. You can change its settings in Plan.'),12000)}
+  if(!built())return; // the list is still being collected from daily work; the plan starts when "Build the plan" is pressed
   if(!S.plan?.since||t<S.plan.start||t>=add(S.plan.start,S.plan.len))return;
   // a promised day that passed without the visit: that doctor is due again
   const lapsed=evs(e=>S.doctors[e.who]&&e.date<t&&e.date>=S.plan.since).length;
@@ -189,6 +206,7 @@ function goH(st){
   ${hp(L('اضغط "الطريق" عشان الخريطة توصلك. لما تصل اضغط "وصلت".','Press Directions and the map takes you there. When you arrive, press I’m here.'))}
   <p class="mut">${L(`الباقي اليوم: ${ds.length} دكاترة${a?` (${a} كلاس A\u200f)`:''} و${rf} عيادات تحويل و${ph} صيدليات`,`Left today: ${ds.length} doctors${a?` (${a} class A)`:''}, ${rf} referral clinics and ${ph} pharmacies`)}${ars.length?L(' في ',' in ')+esc(ars.join(L('، ',', '))):''}</p>
   <div class="row"><button class="p" data-a="arr" data-i="${esc(nx.id)}">${L('وصلت','I’m here')}</button><a class="btn" href="${esc(maps+encodeURIComponent(dest(x)))}" target="_blank" rel="noopener">${L('الطريق','Directions')}</a>${route?`<a class="btn" href="${esc(route)}" target="_blank" rel="noopener">${r.length<left.length?L(`مشوار ${r.length} أماكن في الخريطة`,`Map route for ${r.length} stops`):L('المشوار كله في الخريطة','Whole route on the map')}</a>`:''}${gps&&!begun&&!from0?`<button data-a="order">${L('رتّب من موقعي','Start from where I am')}</button>`:''}</div>${prod}</div>`}
+const collT=()=>L(`لحدي هسه ${Object.keys(S.doctors).length} دكاترة و${Object.values(S.sites).filter(x=>x.kind=='pharmacy').length} صيدليات. سجّل كل زول تزوره، ولما القائمة تكفي اعمل البلان.`,`So far: ${Object.keys(S.doctors).length} doctors and ${Object.values(S.sites).filter(x=>x.kind=='pharmacy').length} pharmacies. Register everyone you visit, and build the plan once the list is long enough.`);
 // first days: the three steps to a working plan, with the finished ones marked
 function setupH(){const s=isEmpty(S)?0:!built()?1:2;if(s==2)return'';
   return`<ol class="steps">${[[L('أدخل الدكاترة','Add your doctors'),L('الاسم والكلاس والمستشفى والمنطقة. الصقهم من Excel، أو أضفهم واحد واحد وإنت شغال.','Name, class, hospital and area. Paste them from Excel, or add them one by one as you work.')],[L('اعمل البلان','Build the plan'),L('البرنامج بيوزع الدكاترة على الأيام حسب المنطقة والكلاس.','The app spreads the doctors over your working days by area and class.')],[L('افتح "اليوم" كل صباح','Open Today every morning'),L('بيوريك تمشي وين، وإنت بتعلّم على الزرتهم، والتقرير بيتجهز براه.','It tells you where to go. You tick who you met, and the report fills itself in.')]].map(([t,x],i)=>`<li class="${i<s?'ok':i==s?'on':''}"><b>${t}${i<s?' ✓':''}</b><span class="mut">${x}</span></li>`).join('')}</ol>`}
@@ -222,9 +240,9 @@ function rToday(){
   if(day==t&&st.length)h+=goH(st);
   if(day==t&&!isEmpty(S))h+=nearH();
   if(!st.length&&day==t)h+=setupH();
-  if(st.length&&day==t&&!built()&&Object.keys(S.doctors).length)h+=`<div class="near"><h2>${L('لسه ما في بلان للأيام الجاية','No plan for the coming days yet')}</h2><p>${L('بيتعمل براه بكرة الصباح من الدكاترة السجلتهم، أو اعمله هسه.','It is built by itself tomorrow morning from the doctors you registered, or build it now.')}</p><div class="row" style="margin-top:8px"><button data-a="set">${L('اعمل البلان','Build the plan')}</button></div></div>`;
+  if(st.length&&day==t&&!built()&&Object.keys(S.doctors).length)h+=`<div class="near"><h2>${L('بنجمع القائمة من شغلك اليومي','Building your list from daily work')}</h2><p>${collT()}</p><div class="row" style="margin-top:8px"><button data-a="set">${L('اعمل البلان','Build the plan')}</button></div></div>`;
   if(st.length){const n=ds.filter(i=>S.doctors[i].cls=='A').length;h+=`<h2 class="sec">${day==t?L('أماكن اليوم بالترتيب','Today’s places, in order'):L('أماكن اليوم ده','Places on this day')}</h2>`+(day<t||!ds.length?'':hp(L(`ليه ديل؟ لأنهم في ${ars.length>1?'مناطق قريبة من بعض في البلان':'نفس المنطقة'} ولسه محتاجين زيارة${n?`، ومنهم ${n} كلاس A وهم الأهم`:''}.`,`Why these? They are ${ars.length>1?'grouped by area':'in the same area'} and still need a visit${n?`. ${n} of them ${n>1?'are':'is'} class A, the most important`:''}.`)))}
-  if(!st.length)h+=`<div class="empty"><h2>${isEmpty(S)?L('ابدأ بقائمة الدكاترة','Start with your doctors'):!built()?L('قائمتك جاهزة للبلان','Your list is ready to plan'):L('ما في زيارات في اليوم ده','No visits on this day')}</h2>${day==t?nextH():''}${isEmpty(S)?`<button class="p" data-a="imp">${L('الصق قائمة','Paste a list')}</button>${gps?`<button data-a="newp">${L('ما عندي قائمة، ابدأ من المكان الأنا فيه','No list yet, start from where I am')}</button>`:''}`:!built()?`<button class="p" data-a="set">${L('اعمل البلان','Build the plan')}</button>`:''}</div>`;
+  if(!st.length)h+=`<div class="empty"><h2>${isEmpty(S)?L('ابدأ بقائمة الدكاترة','Start with your doctors'):!built()?L('كمّل القائمة من شغلك اليومي','Keep building your list as you work'):L('ما في زيارات في اليوم ده','No visits on this day')}</h2>${day==t?nextH():''}${!isEmpty(S)&&!built()?`<p>${collT()}</p>`:''}${isEmpty(S)?`<button class="p" data-a="imp">${L('الصق قائمة','Paste a list')}</button>${gps?`<button data-a="newp">${L('ما عندي قائمة، ابدأ من المكان الأنا فيه','No list yet, start from where I am')}</button>`:''}`:!built()?`<button data-a="set">${L('اعمل البلان','Build the plan')}</button>`:''}</div>`;
   h+='<div>'+st.map(s=>{const x=S.sites[s.id],ar=has(day,'@'+s.id),freq=FR();
     const dir=maps+encodeURIComponent(dest(x));
     const line=(id,name,sub,c)=>{const v=has(day,id),ed=S.doctors[id]||par(id)?`<button class="q" data-a="edit" data-i="${esc(id)}">${L('عدّل','Edit')}</button>`:'';return`<div class="v"><label><input type="checkbox" data-a="tick" data-i="${esc(id)}" ${v?'checked':''} ${day>t&&!v?'disabled':''}><span style="flex:1">${esc(name)}<small>${esc(sub)}</small>${!v&&offT(id,day)?`<small class="late">${esc(offT(id,day))}</small>`:''}${v?.note?`<small>${esc(v.note)}</small>`:''}${v?.prod?`<small>${esc([v.prod,remT(v)].filter(Boolean).join(L('، ',', ')))}</small>`:''}</span></label>${v?`<button class="q" data-a="note" data-i="${esc(id)}">${L('التفاصيل','Details')}</button>`:''}${ed}${c?`<span class="c ${c}">${c}</span>`:''}</div>`};
@@ -302,8 +320,9 @@ function rList(){
   const nd=Object.keys(S.doctors).length,ks=k=>Object.values(S.sites).filter(s=>s.kind==k).length,loc=Object.values(S.sites).filter(hasLoc).length,tot=Object.keys(S.sites).length;
   $('ttl').textContent=L('القوائم','Lists');$('sub').textContent=L(`${nd} دكتور، ${ks('pharmacy')} صيدلية (${Object.keys(S.sites).filter(par).length} تابعة لمراكز)، ${ks('referral')} عيادة تحويل، ${ks('hospital')+ks('clinic')} مستشفى وعيادة. اللوكيشن مسجل لـ ${loc} من ${tot} مكان.`,`${nd} doctors, ${ks('pharmacy')} pharmacies (${Object.keys(S.sites).filter(par).length} belong to a centre), ${ks('referral')} referral clinics, ${ks('hospital')+ks('clinic')} hospitals and clinics. Location saved for ${loc} of ${tot} places.`);
   $('bkT').textContent=mode=='local'?lastBk()?L('آخر نسخة احتياطية: ','Last backup: ')+fmt(dt(lastBk()),{day:'numeric',month:'long',year:'numeric'}):L('ما عملت نسخة احتياطية لسه.','No backup yet.'):'';
-  $('nextB').innerHTML=nd&&!built()?`<div class="go"><p class="now">${L('الخطوة الجاية','Next step')}</p><p>${L('قائمتك جاهزة. اعمل البلان عشان البرنامج يوزعها على الأيام.','Your list is ready. Build the plan so the app can spread it over the days.')}</p><div class="row"><button class="p" data-a="set">${L('اعمل البلان','Build the plan')}</button></div></div>`:'';
+  $('nextB').innerHTML=nd&&!built()?`<div class="go"><p class="now">${L('الخطوة الجاية','Next step')}</p><p>${L('لما القائمة تكفي، اعمل البلان والبرنامج بيوزعها على الأيام.','When the list is long enough, build the plan and the app spreads it over the days.')}</p><div class="row"><button class="p" data-a="set">${L('اعمل البلان','Build the plan')}</button></div></div>`:'';
   const about={doctor:L('كلاس A هو الأهم وبيتزار أكتر، بعده B، بعده C. اضغط على الاسم عشان تعدّل أو تحذف.','Class A matters most and is visited most often, then B, then C. Tap a name to edit or delete it.'),visit:L('كل زيارة علّمت عليها. اضغط عليها عشان تصلح التاريخ أو المنتج أو تحذفها.','Every visit you ticked. Tap one to correct the date or product, or to delete it.'),pharmacy:L('الصيدليات المستقلة. البرنامج بيوزعها على الأيام حسب المنطقة، وكلاس A مرتين. اضغط على الاسم عشان تعدّل.','Pharmacies on their own. The app spreads them over the days by area, class A twice. Tap a name to edit it.'),cpharm:L('صيدليات جوه مستشفى أو مركز أو عيادة. بتظهر مع دكاترة المكان.','Pharmacies inside a hospital, centre or clinic. They come up with the doctors there.'),event:L('كل المواعيد والتذكيرات، والخلصت كمان. اضغط عشان تعدّل.','All events and reminders, finished ones too. Tap one to edit it.'),referral:L('عيادات التحويل بتدخل البلان كل يوم زيادة على الدكاترة. اضغط على الاسم عشان تعدّل.','Referral clinics are added to each day on top of the doctors. Tap a name to edit it.')};$('lh').textContent=about[$('lk').value]||L('الأماكن الفيها دكاترتك. اللوكيشن بيتسجل براه أول مرة تضغط "وصلت".','The places where your doctors work. The location is saved by itself the first time you press I’m here.');
+  syShow();
   const k=$('lk').value,s=$('q').value.trim().toLowerCase(),{last}=stats(),doc=k=='doctor',vis=k=='visit'||k=='event',cph=k=='cpharm',phs=k=='pharmacy'||cph;$('ls').hidden=vis;
   let l=(k=='event'?evL():vis?visL():Object.entries(doc?S.doctors:S.sites).filter(e=>doc||(phs?e[1].kind=='pharmacy'&&!!par(e[0])==cph:e[1].kind==k)).map(([id,x])=>{const p=doc?S.sites[x.site]||{}:x;return{id,n:nm(x.name),c:x.cls,s:[doc&&nm(p.name),cph&&L('تابعة لـ ','Belongs to ')+whoN(par(id)),place(p),phs&&x.who,doc&&nm(x.spec),doc&&daysT(x),doc&&nextT(id,'',true),!doc&&!cph&&(hasLoc(x)?L('اللوكيشن مسجل','Location saved'):L('بدون لوكيشن','No location yet'))].filter(Boolean).join(' · '),l:last[id]||''}})).filter(x=>!s||(x.n+' '+x.s+' '+(x.f||'')).toLowerCase().includes(s));
   const visits=doc||phs||k=='referral';if(!vis)l.sort((a,b)=>(b.id==fresh)-(a.id==fresh)||($('ls').value=='old'&&visits&&a.l.localeCompare(b.l))||a.n.localeCompare(b.n,lang));
@@ -667,5 +686,5 @@ dH.addEventListener('click',e=>{const a=e.target.closest('[data-h]')?.dataset.h;
     if(near&&near.length)return hPick();dH.close();return A.newp()}
   if(a=='new'){dH.close();return A.newp()}
   hSave();const i=hS;dH.close();if(a=='doc'){editDoc(null,i);atStop=i}else{tell(L('الزيارة اتسجلت: ','Visit recorded: ')+nm(S.sites[i].name),6000);askProd(hNew,today())}});
-window.__rep={get S(){return S},get mode(){return mode}};
+window.__rep={sync,get S(){return S},get mode(){return mode}};
 }
