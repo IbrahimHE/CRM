@@ -258,6 +258,8 @@ function render(){
   document.documentElement.lang=lang;document.documentElement.dir=lang=='ar'?'rtl':'ltr';$('lang').textContent=lang=='ar'?'English':'العربية';
   document.querySelectorAll('[data-en]').forEach(e=>{if(e.placeholder&&e.id=='q'){e.placeholder=L('ابحث','Search');return}e.dataset.ar??=e.textContent;e.textContent=L(e.dataset.ar,e.dataset.en)});
   document.body.classList.toggle('nohelp',!help);$('help').textContent=help?L('اخفي الشرح','Hide help'):L('وريني الشرح','Show help');
+  // when the page on screen was published; the Android app shows its own line
+  {const w=new Date(document.lastModified),ok=!window.Android&&!isNaN(w)&&performance.timeOrigin-w>6e4;$('upW').hidden=!ok;if(ok)$('upT').textContent=L('آخر تحديث للبرنامج: ','App last updated: ')+fmt(w,{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})}
   $('demo').hidden=mode!='demo';$('toS').hidden=mode=='demo';$('start').textContent=kept('repData')?L('ارجع لقائمتي','Back to my list'):L('ابدأ بقائمتي','Start with my list');
   for(const v of['today','plan','list','rep'])$(v).hidden=v!=view;
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v==view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
