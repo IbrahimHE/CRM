@@ -97,6 +97,7 @@ textarea{min-height:170px}
 .wa{border-color:#9fd3b8;color:#0b7a3b}.chip{gap:8px}.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--onb)}.addr{display:flex;gap:8px}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px}.chk input{width:22px;min-height:22px;flex:none}
 .upd{display:grid;gap:8px;justify-items:center;text-align:center;padding-bottom:16px}
+footer{padding-block:0 20px;text-align:center;font-size:12.5px;line-height:1.7;color:var(--mut)}footer::before{content:"";display:block;width:32px;height:2px;border-radius:1px;margin:0 auto 12px;background:#b9c9f7}
 /* the report itself: the PDF and the printed sheet use these too, so screen-only looks are under "main" */
 main .paper{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:16px}
 .paper{margin-top:20px}.paper h2{font-size:24px}.paper h3{font-size:18px;margin:22px 0 8px}
