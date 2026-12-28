@@ -288,10 +288,11 @@ function render(){
   for(const v of['today','plan','list','rep'])$(v).hidden=v!=view;
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v==view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   stC=stats();try{pushEv()}catch{}
-  $('segs').innerHTML=$('dayN').innerHTML='';({today:rToday,plan:rPlan,list:rList,rep:rRep})[view]();stC=null}
+  $('segs').innerHTML=$('dayN').innerHTML=$('dayC').innerHTML='';({today:rToday,plan:rPlan,list:rList,rep:rRep})[view]();stC=null}
 function rToday(){
   const st=stops(day),ds=st.flatMap(s=>s.docs),dn=ds.filter(i=>has(day,i)).length,ps=st.flatMap(s=>s.ph?[s.id]:(s.cp||[]).filter(i=>has(day,i)||phDue(i))),pd=ps.filter(i=>has(day,i)).length,rs=st.filter(s=>s.rf),rd=rs.filter(s=>has(day,s.id)).length,{done,last}=stats();
-  $('ttl').textContent=fmt(dt(day),{weekday:lang=='ar'?'long':'short',day:'numeric',month:'long'});
+  $('ttl').textContent=fmt(dt(day),{weekday:lang=='ar'?'long':'short',day:'numeric',month:lang=='ar'?'long':'short',...Math.abs(D0(day)-D0(today()))>180?{year:'numeric'}:{}});
+  $('dayC').innerHTML=`<label class="pick">${ic('plan')}<input type="date" id="dayP" value="${day}" aria-label="${L('امشي ليوم محدد','Go to a date')}"></label>`;
   $('dayN').innerHTML=[[-1,'prev',L('اليوم السابق','Day before')],[1,'next',L('اليوم التالي','Day after')]].map(([n,i,t])=>`<button class="ib" data-a="day" data-n="${n}" aria-label="${t}">${ic(i)}</button>`).join('');
   const ars=[...new Set(st.filter(s=>!s.ph).map(s=>nm(S.sites[s.id].area)))],cs=[...new Set(st.map(s=>nm(S.sites[s.id].city)))].filter(Boolean);
   $('sub').textContent=st.length?[cs.join(L('، ',', ')),ars.join(L('، ',', '))].filter(Boolean).join(': '):'';
@@ -657,6 +658,9 @@ $('help').onclick=()=>{help=!help;keep('repHelp',help?null:'off');if(help){keep(
 document.querySelectorAll('[data-ic]').forEach(e=>e.innerHTML=ic(e.dataset.ic));$('setB').onclick=()=>open('dMenu');$('msgX').onclick=()=>tell('');
 // every window: its title and a close button stay at the top while it scrolls. The title takes the focus, so the keyboard does not jump up
 document.querySelectorAll('dialog form').forEach(f=>{const h=f.querySelector('h2'),x=f.querySelector('.x'),d=document.createElement('div');d.className='dh';h.tabIndex=-1;h.autofocus=true;h.before(d);d.append(h);if(x&&x.dataset.en=='Cancel'){x.removeAttribute('data-en');x.classList.add('ib');x.innerHTML=ic('x');d.append(x)}});
+// the calendar beside the date: a tap anywhere on it opens the phone's own date picker
+$('dayC').addEventListener('click',e=>{if(e.target.id=='dayP')try{e.target.showPicker()}catch{}});
+$('dayC').addEventListener('change',e=>{const v=e.target.value;if(!/^\d{4}-\d\d-\d\d$/.test(v))return;day=v;render();scrollTo(0,0)});
 $('upO').onclick=()=>$('upC').click();
 $('dMenu').querySelector('form').onsubmit=e=>e.preventDefault();
 $('lang').onclick=()=>{lang=lang=='ar'?'en':'ar';try{localStorage.repLang=lang}catch{}render()};
