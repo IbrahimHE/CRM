@@ -94,20 +94,24 @@ async function restore(file){let s; // a backup is always real data
 /* ---- automatic copy to the app's developer. Off until a connection code is pasted on this device; the code is never in these files ---- */
 const CODE=/^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec#[\w-]{20,}$/;
 let syBusy=false,syErr='',syNext=0;
+// each device is kept apart at the receiving side: a number made once on this device, and a name people can read
+const syDev=()=>{let i=kept('repDev');if(!/^[0-9a-f]{12}$/.test(i||'')){i=[...crypto.getRandomValues(new Uint8Array(6))].map(b=>b.toString(16).padStart(2,'0')).join('');keep('repDev',i)}return i},
+  syName=()=>kept('repName')||((S.report?.name||'')+(window.Android?' (app)':' (browser)')).trim();
 const syOn=()=>CODE.test(kept('repTo')||''),syDirty=()=>!kept('repSentAt')||kept('repRev')!=kept('repSentRev');
 async function sync(now){ // the real list only, a little after each change, and again later when there is no internet
   if(!syOn()||syBusy||!now&&(!syDirty()||Date.now()<syNext))return;
   let d;try{d=load(kept('repData'));if(isEmpty(d))return}catch{return}
   const to=kept('repTo'),[url,key]=to.split('#'),rev=kept('repRev');syBusy=true;syErr='';syShow();
-  try{const j=await(await fetch(url,{method:'POST',body:JSON.stringify({key,sent:stamp(),data:d}),signal:AbortSignal.timeout(60000)})).json();
+  try{const j=await(await fetch(url,{method:'POST',body:JSON.stringify({key,dev:syDev(),name:syName(),sent:stamp(),data:d}),signal:AbortSignal.timeout(60000)})).json();
     if(!j.ok)syErr=j.why=='key'?'key':'srv';else if(kept('repTo')==to){keep('repSentRev',rev);keep('repSentAt',stamp())}}
   catch{syErr='net'}
   syBusy=false;syNext=Date.now()+(syErr?3e5:12e4);syShow()}
 function syShow(){const on=syOn(),at=kept('repSentAt'),w=at?fmt(dt(at.slice(0,10)),{day:'numeric',month:'short'})+' '+at.slice(11,16):'';
-  $('syT').textContent=L('نسخة تلقائية للمطور: ','Automatic copy to the developer: ')+(on?L('شغالة','on'):L('مقفولة','off'));$('syIn').hidden=on;$('syNow').hidden=$('syOff').hidden=!on;
+  $('syT').textContent=L('نسخة تلقائية للمطور: ','Automatic copy to the developer: ')+(on?L('شغالة','on'):L('مقفولة','off'));$('syIn').hidden=on;if(document.activeElement!=$('syN'))$('syN').value=kept('repName')||'';$('syNow').hidden=$('syOff').hidden=!on;
   $('syS').textContent=!on?'':(syBusy?L('بنرسل…','Sending…'):syErr=='key'?L('الكود ما صحيح. وقّف وأدخل كود جديد.','The code was not accepted. Stop, then enter a new one.'):syErr=='srv'?L('الاستقبال فيه مشكلة. بنحاول تاني.','The receiving side had a problem. It will try again.'):syErr?L('ما قدرنا نرسل: يا النت مقطوع يا جهة الاستقبال ما جاهزة. بنحاول تاني براه.','Could not send: no internet, or the receiving side is not ready. It will try again by itself.'):syDirty()?L('في تعديلات لسه بتترسل.','Recent changes are about to be sent.'):L('كل شي وصل.','Everything has been sent.'))+(w?L(' آخر إرسال: ',' Last sent: ')+w+'.':'')}
 $('syGo').onclick=()=>{const c=$('syC').value.trim();if(!CODE.test(c)){$('syS').textContent=L('الكود ده ما كامل. انسخه كله زي ما وصلك.','That code is not complete. Copy all of it, exactly as you received it.');return}
   keep('repTo',c);keep('repSentAt',null);keep('repSentRev',null);$('syC').value='';sync(true);syShow()};
+$('syN').onchange=()=>{keep('repName',$('syN').value.trim()||null);keep('repSentRev','-');syNext=0;sync();syShow()}; // the new name goes with the next copy
 $('syNow').onclick=()=>sync(true);$('syOff').onclick=()=>{keep('repTo',null);keep('repSentAt',null);syErr='';syShow()};
 setInterval(()=>sync(),30000);addEventListener('online',()=>{syNext=0;sync()});
 /* ---- helpers ---- */
