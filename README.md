@@ -13,7 +13,7 @@ The app opens with a sample list of invented doctors and three weeks of visits. 
 ## Set up
 
 1. **Start with my list**, then paste columns from Excel:
-   - Doctors: name, class (A, B or C), hospital or clinic, area, city, specialty
+   - Doctors: name, class (A, B or C), hospital or clinic, area, city, specialty, then optionally the days they work (`Sun Tue`, `Sun-Thu`, `الأحد الثلاثاء`)
    - Hospitals and referral clinics: name, area, city
    - Pharmacies: name, area, city, then optionally class, contact name, phone, and the hospital or centre they belong to
    - The city must be Khartoum or North Omdurman. Plain "Omdurman" counts as North Omdurman.
@@ -29,6 +29,7 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 - Ticking a doctor asks which medicines you presented (first tap is the main product, second the reminder) and whether to come back on another day.
 - **Events and reminders** at the top of Today keeps presentations and promised visits until they are done. A doctor or place you link is added to that day's list. Phone notifications work only in the Android app.
 - A hospital's or centre's own pharmacy is listed with its doctors: use **Add its pharmacy**. Class A pharmacies are planned twice, others once. A pharmacy's contact opens in WhatsApp.
+- **Days they work**, in the doctor's form, keeps that doctor to those weekdays in the plan. None chosen means any day.
 - Use **Details** for AM/PM, products, remarks, orders and feedback.
 
 ## Reports

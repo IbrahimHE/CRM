@@ -39,6 +39,7 @@
 <div class="g"><label><span data-en="Class">الكلاس</span><select id="dc"><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></label><label><span data-en="Specialty">التخصص</span><input id="dsp"></label></div>
 <label><span data-en="Hospital or clinic">المستشفى أو العيادة</span><input id="dp" list="lp" required></label>
 <div class="g"><label><span data-en="Area">المنطقة</span><input id="da" list="la" required></label><label><span data-en="City">المدينة</span><select id="dci" class="terr" required></select></label></div>
+<div><p data-en="Days they work">أيام شغله</p><div class="wk" id="dw"></div><p class="hp" data-en="Choose none if any day is fine. The plan only uses the days you choose.">ما تختار حاجة لو كل الأيام مناسبة. البلان بيستخدم الأيام البتختارها بس.</p><p class="late" id="dwt" role="status"></p></div>
 <p id="dl" class="mut"></p>
 <p class="hp" id="dh" data-en="Save keeps the doctor in your list. Save as visited now also counts a visit today.">"احفظ" بيخلي الدكتور في قائمتك. "احفظ وزرته هسه" بيحسب ليك زيارة الليلة كمان.</p>
 <p class="hp" id="dh2" data-en="The today button changes today’s list only. Delete removes the doctor from everything.">زر اليوم بيغير قائمة الليلة بس. "احذف" بيشيل الدكتور من كل شي.</p>
@@ -79,7 +80,7 @@
 <dialog id="dPr"><form><h2 data-en="Which medicines did you present?">عرضت ياتو أدوية؟</h2><p id="pn"></p>
 <p class="mut" data-en="Tap them in order: 1 is the main product, 2 is the reminder.">اضغط بالترتيب: 1 المنتج الرئيسي، 2 التذكير.</p><div class="row" id="pc"></div>
 <label><span data-en="Another medicine">دوا تاني</span><span class="addr"><input id="pi" list="lpr" dir="auto"><button type="button" id="padd" data-en="Add">أضف</button></span></label>
-<label><span data-en="Asked you to come back? Choose the day">قال ليك ارجع؟ اختار اليوم</span><input type="date" id="pb"></label>
+<label><span data-en="Asked you to come back? Choose the day">قال ليك ارجع؟ اختار اليوم</span><input type="date" id="pb"></label><p class="late" id="pbw" role="status"></p>
 <div class="row"><button class="p" type="submit" data-en="Save">احفظ</button><button type="button" id="pall"></button><button type="button" class="x" data-en="Later">بعدين</button></div></form></dialog>
 
 <dialog id="dEv"><form><h2 data-en="Event or reminder">موعد أو تذكير</h2>
