@@ -14,7 +14,8 @@ The app opens with a sample list of invented doctors and three weeks of visits. 
 
 1. **Start with my list**, then paste columns from Excel:
    - Doctors: name, class (A, B or C), hospital or clinic, area, city, specialty
-   - Pharmacies, hospitals and referral clinics: name, area, city
+   - Hospitals and referral clinics: name, area, city
+   - Pharmacies: name, area, city, then optionally class, contact name, phone, and the hospital or centre they belong to
    - The city must be Khartoum or North Omdurman. Plain "Omdurman" counts as North Omdurman.
 2. **Plan > Build the plan.** Defaults: up to 8 doctors, 4 pharmacies and 2 referral clinics a day; classes A and B at least twice a month, class C once a plan; a plan lasts 4 to 6 weeks. If the list is too long, A is kept first, then B, then C.
 
@@ -25,10 +26,14 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 - **Do this now**, at the top of **Today**, always gives the next step: where to go, who to tick, what is missing, then the report. Missed visits are worked into the plan the next time it is opened in the morning. New doctors, unplanned visits and class changes update it straight away, and each doctor shows the date of the next visit.
 - **Working in another area today?** changes today's tasks to the area you choose, or to the area of the nearest saved place with **Update tasks from my location**. Visits already made today stay, and replaced doctors go back into the rest of the plan. **Undo** puts the list back.
 - **I'm here** records the arrival and, the first time, the place's location. **Check me in automatically** does this after a minute within 200 metres, while the page stays open.
-- Tick each visit, then use **Details** for AM/PM, products, remarks, orders and feedback.
+- Ticking a doctor asks which medicines you presented (first tap is the main product, second the reminder) and whether to come back on another day.
+- **Events and reminders** at the top of Today keeps presentations and promised visits until they are done. A doctor or place you link is added to that day's list. Phone notifications work only in the Android app.
+- A hospital's or centre's own pharmacy is listed with its doctors: use **Add its pharmacy**. Class A pharmacies are planned twice, others once. A pharmacy's contact opens in WhatsApp.
+- Use **Details** for AM/PM, products, remarks, orders and feedback.
 
 ## Reports
 
+- **Send PDF** opens the phone's share menu (WhatsApp, Telegram, email). **Send as a message** sends the same report as text.
 - **Company daily form:** Doctors, Pharmacy and Units for one day, on one A4 page.
 - **Summary of a period:** totals, coverage by class and a daily log.
 
@@ -40,8 +45,14 @@ In **Lists**, tap any doctor, place or recorded visit. **Undo** appears after a 
 
 - `index.html`: the page; `sw.js`: offline support. Both must stay in the main folder.
 - `css/style.css`: the design
+- `js/android.js`: used only inside the Android app (saving, printing, notifications, updates)
+- `js/share.js`: makes the report PDF on the device and opens the share menu
 - `js/planner.js`: builds the visit plan; `js/app.js`: screens, buttons and reports
 - `icons/`, `manifest.webmanifest`: home screen icon and name
+
+## Android app
+
+The app runs these same files. It checks the `main` branch when it is opened, downloads a new version and uses it the next time the app comes to the front. If a version does not start properly, the app goes back to the one before. So **whatever is pushed to `main` reaches the phone**: test it on the website first. Only changes to the widget, the icon or phone permissions need a new APK.
 
 Keep the folder together: `index.html` does not work without `css` and `js`.
 

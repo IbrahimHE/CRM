@@ -1,6 +1,6 @@
 // Newest version when online, last saved copy when offline. Visit data is not in here; it lives in localStorage.
-// When a file is added to the app, add it to FILES.
-const C='rep-v2',FILES=['./','css/style.css','js/planner.js','js/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+// When a file is added to the app, add it to FILES. The Android app also downloads what is listed here.
+const C='rep-v5',FILES=['./','css/style.css','js/android.js','js/planner.js','js/share.js','js/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'no-cache'})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('rep-')&&x!=C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // always ask the server for our own files, so the page never runs with an older script or style
