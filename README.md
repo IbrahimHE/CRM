@@ -29,7 +29,8 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 - **Working in another area today?** changes today's tasks to the area you choose, or to the area of the nearest saved place with **Update tasks from my location**. Visits already made today stay, and replaced doctors go back into the rest of the plan. **Undo** puts the list back.
 - **I'm here** records the arrival and, the first time, the place's location. **Check me in automatically** does this after a minute within 200 metres, while the page stays open.
 - Ticking a doctor asks which medicines you presented (first tap is the main product, second the reminder) and whether to come back on another day.
-- **Events and reminders** at the top of Today keeps presentations and promised visits until they are done. A doctor or place you link is added to that day's list. Phone notifications work only in the Android app.
+- Explanations open the first time a part is seen, then wait behind its **?**. Language and hiding the explanations are in the settings button at the top.
+- **Events and reminders** on Today (first when one is due) keeps presentations and promised visits until they are done. A doctor or place you link is added to that day's list. Phone notifications work only in the Android app.
 - A hospital's or centre's own pharmacy is listed with its doctors: use **Add its pharmacy**. Class A pharmacies are planned twice, others once. A pharmacy's contact opens in WhatsApp.
 - **Days they work**, in the doctor's form, keeps that doctor to those weekdays in the plan. None chosen means any day.
 - Use **Details** for AM/PM, products, remarks, orders and feedback.

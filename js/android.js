@@ -21,12 +21,14 @@ const see=()=>b.hidden=Android.pinned();see();document.addEventListener('visibil
 b.onclick=()=>{if(!Android.pin()){b.dataset.ar='اضغط مطولاً على الشاشة الرئيسية، اختار Widgets، وبعدها مخطط الزيارات';b.dataset.en='Touch and hold your home screen, tap Widgets, then Rep Planner';b.textContent=document.documentElement.lang=='ar'?b.dataset.ar:b.dataset.en}};
 document.querySelector('main').after(b);const m=document.querySelector('main');m.style.paddingBottom='16px';b.style.marginBottom='64px'}
 // which version is running, and a check for a newer page on GitHub
-{const f=document.createElement('div');f.className='w np upd';f.innerHTML='<p class="mut"></p><button type="button"></button>';document.getElementById('pinW').after(f);
-const p=f.firstChild,b=f.lastChild,ar=()=>document.documentElement.lang=='ar',L=(x,y)=>ar()?x:y;let st='';
+{const f=document.createElement('div');f.className='w np upd';f.innerHTML='<p class="mut"></p>';document.getElementById('pinW').after(f);
+const p=f.firstChild,b=document.getElementById('upC'),ar=()=>document.documentElement.lang=='ar',L=(x,y)=>ar()?x:y;let st='';
 const show=()=>{let v={};try{v=JSON.parse(Android.version())}catch{}const w=v.at&&new Date(v.at),d=w&&!isNaN(w)?w.toLocaleString(ar()?'ar-EG-u-nu-latn':'en-GB',{day:'numeric',month:'short',year:'numeric',...String(v.at).length==10?{}:{hour:'numeric',minute:'2-digit'}}):''; // a bare date has no time to show
-  p.textContent=L('التطبيق ','App ')+(v.app||'')+(v.page?L('، الصفحة ',', page ')+v.page:'')+(d?L('. تحديث ','. Updated ')+d:'')+({busy:L('. بنشيك…','. Checking…'),same:L('. عندك آخر نسخة.','. You have the latest version.'),fail:L('. ما قدرنا نشيك. اتأكد من النت.','. Could not check. Is the phone online?'),bad:L('. آخر تحديث فيه مشكلة، فرجعنا للنسخة القبله.','. The last update did not work, so the version before it is in use.')}[st]||'');
-  b.textContent=v.ready?L('في تحديث جاهز، افتحه هسه','An update is ready, open it now'):L('شيك على تحديث','Check for an update');b.className=v.ready?'p':'';b.onclick=()=>{if(v.ready)return Android.apply();st='busy';show();Android.check()}};
-window.repUpd=s=>{st=s;show()};window.repFoot=show;show();new MutationObserver(show).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})}
+  p.textContent=L('التطبيق ','App ')+(v.app||'')+(v.page?L('، الصفحة ',', page ')+v.page:'')+(d?L('. تحديث ','. Updated ')+d:'');
+  // the button and its answer are in Settings; the strip at the top shows only when a version is ready
+  document.getElementById('upN').hidden=!v.ready;document.getElementById('upS').textContent=v.ready?L('في نسخة جديدة جاهزة.','A new version is ready.'):{busy:L('بنشيك…','Checking…'),same:L('عندك آخر نسخة.','You have the latest version.'),fail:L('ما قدرنا نشيك. اتأكد من النت.','Could not check. Is the phone online?'),bad:L('آخر تحديث فيه مشكلة، فرجعنا للنسخة القبله.','The last update did not work, so the version before it is in use.')}[st]||(d?L('آخر تحديث: ','Last updated: ')+d:'');
+  b.textContent=v.ready?L('افتحها','Open it'):L('شيك','Check');b.className=v.ready?'p':'';b.onclick=()=>{if(v.ready)return Android.apply();st='busy';show();Android.check()}};
+window.repUpd=s=>{st=s;show()};window.repFoot=show;show();document.addEventListener('visibilitychange',()=>document.hidden||show());new MutationObserver(show).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})}
 let evL='';window.repEvents=l=>{const j=JSON.stringify(l);if(j!=evL){evL=j;Android.remind(j,l.length>0)}};
 window.repBack=()=>{const d=[...document.querySelectorAll('dialog[open]')].pop();if(d){d.close();return 1}if(document.getElementById('today').hidden){document.getElementById('tToday').click();return 1}return 0};
 }

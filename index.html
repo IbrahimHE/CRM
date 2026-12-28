@@ -7,30 +7,37 @@
 <link rel="stylesheet" href="css/style.css">
 </head><body>
 <header><div class="w">
-<div class="row top"><nav aria-label="Views"><button id="tToday" data-v="today" data-en="Today">اليوم</button><button id="tPlan" data-v="plan" data-en="Plan">البلان</button><button id="tList" data-v="list" data-en="Lists">القوائم</button><button id="tRep" data-v="rep" data-en="Report">التقرير</button></nav><div class="row"><button id="help"></button><button id="lang">English</button></div></div>
-<h1 id="ttl">بلان الزيارات</h1><p id="sub"></p><div class="segs" id="segs"></div>
+<div class="top"><h1 id="ttl">بلان الزيارات</h1><div class="ibs"><span id="dayN"></span><button class="ib" id="setB" data-ic="gear"></button></div></div>
+<p id="sub"></p><div id="segs"></div>
 </div></header>
-<div class="note" id="demo"><div class="w"><p data-en="Sample list, for trying the app. Your changes here are saved, but kept apart from your real list.">دي قائمة تجريبية عشان تجرب البرنامج. تعديلاتك هنا بتتحفظ، لكن براها وما بتختلط بقائمتك الحقيقية.</p><button class="p" id="start"></button><button id="resetS" data-en="Reset sample">رجّع التجربة من الأول</button></div></div>
-<div class="note" id="msg" hidden><div class="w"><p id="msgT" role="status"></p><button id="undo" data-en="Undo" hidden>تراجع</button></div></div>
+<nav aria-label="Views"><button id="tToday" data-v="today"><i data-ic="today"></i><span data-en="Today">اليوم</span></button><button id="tPlan" data-v="plan"><i data-ic="plan"></i><span data-en="Plan">البلان</span></button><button id="tList" data-v="list"><i data-ic="list"></i><span data-en="Lists">القوائم</span></button><button id="tRep" data-v="rep"><i data-ic="rep"></i><span data-en="Report">التقرير</span></button></nav>
+<div class="note" id="upN" hidden><div class="w"><p data-en="A new version is ready. Your data stays as it is.">في نسخة جديدة جاهزة. بياناتك بتفضل زي ما هي.</p><button class="p" id="upO" data-en="Open it">افتحها</button></div></div>
+<div class="note" id="demo"><div class="w"><p data-en="Sample list, kept apart from your real one.">قائمة تجريبية، ما بتختلط بقائمتك الحقيقية.</p><button id="start"></button><button class="q" id="resetS" data-en="Reset sample">رجّع التجربة من الأول</button></div></div>
+<div class="note" id="msg" hidden><div class="w"><p id="msgT" role="status"></p><button id="undo" data-en="Undo" hidden>تراجع</button><button class="ib" id="msgX" data-ic="x"></button></div></div>
 <main class="w">
 <section id="today"></section>
 <section id="plan" hidden></section>
 <section id="rep" hidden></section>
 <section id="list" hidden>
 <div id="nextB"></div>
-<div class="acts"><button class="p big" id="imp"><b data-en="Paste a list">الصق قائمة</b><small class="hp" data-en="Add many at once from Excel or Google Sheets.">أضف عدد كبير مرة واحدة من Excel أو Google Sheets.</small></button><button class="big" id="addD"><b data-en="Add doctor">أضف دكتور</b><small class="hp" data-en="One doctor. A new hospital or clinic is saved with them.">دكتور واحد. لو المستشفى جديد بيتحفظ معاه.</small></button><button class="big" id="addS"><b data-en="Add place">أضف مكان</b><small class="hp" data-en="A pharmacy, referral clinic or hospital.">صيدلية أو عيادة تحويل أو مستشفى.</small></button></div>
+<div id="addH"></div>
+<div class="tiles"><button id="addD"><i data-ic="user"></i><b data-en="Add doctor">أضف دكتور</b></button><button id="addS"><i data-ic="pin"></i><b data-en="Add place">أضف مكان</b></button><button id="imp"><i data-ic="paste"></i><b data-en="Paste a list">الصق قائمة</b></button></div>
 <details class="box"><summary data-en="Backup, download and sample list">النسخ الاحتياطي والتنزيل والتجربة</summary><div class="acts"><button class="big" id="bkUp"><b data-en="Back up everything">نسخة احتياطية</b><small class="hp" data-en="Saves a file with all your data. Do it weekly in case the phone is lost.">ملف فيه كل بياناتك. اعمله كل أسبوع عشان لو الموبايل ضاع.</small></button><button class="big" id="bkIn"><b data-en="Restore a backup">استرجع نسخة</b><small class="hp" data-en="Brings back everything from that file, for example on a new phone.">بيرجع كل شي من الملف داك، مثلاً في موبايل جديد.</small></button><button class="big" id="exp"><b data-en="Export visits">نزّل الزيارات</b><small class="hp" data-en="An Excel file of every visit you recorded.">ملف Excel فيه كل الزيارات السجلتها.</small></button><button class="big" id="toS"><b data-en="Try the sample list">جرّب القائمة التجريبية</b><small class="hp" data-en="Practise with made-up doctors. Your own list is not touched.">اتدرب بأسماء ما حقيقية. قائمتك ما بتتأثر.</small></button></div><input type="file" id="bkF" accept=".json,application/json" hidden><p class="mut" id="bkT"></p></details>
 <details class="box" id="sy"><summary id="syT"></summary><p class="mut" data-en="Sends the doctors, places, visits with their times and notes, and saved locations to the app’s developer after each change. You can stop it at any time.">بترسل الدكاترة والأماكن والزيارات بأوقاتها وملاحظاتها واللوكيشنات المسجلة لمطور البرنامج بعد كل تعديل. تقدر توقفها في أي وقت.</p>
 <label><span data-en="This device’s name, for example: work phone">اسم الجهاز ده، مثلاً: تلفون الشغل</span><input id="syN" maxlength="40" autocomplete="off"></label>
 <div id="syIn"><label><span data-en="Connection code">كود الربط</span><input id="syC" dir="ltr" autocomplete="off"></label><button class="p" id="syGo" style="margin-top:8px" data-en="Start sending">ابدأ الإرسال</button></div><p id="syS" role="status"></p><div class="row"><button id="syNow" data-en="Send now">أرسل هسه</button><button class="del" id="syOff" data-en="Stop sending">وقّف الإرسال</button></div></details>
-<h2 class="sec" data-en="Look up or change">ابحث أو عدّل</h2>
-<div class="tools"><select id="lk" aria-label="Type"><option value="doctor" data-en="Doctors">الدكاترة</option><option value="hospital" data-en="Hospitals and centres">المستشفيات والمراكز</option><option value="clinic" data-en="Clinics">العيادات</option><option value="pharmacy" data-en="Pharmacies on their own">الصيدليات المستقلة</option><option value="cpharm" data-en="Centre and hospital pharmacies">صيدليات المراكز والمستشفيات</option><option value="referral" data-en="Referral clinics">عيادات التحويل</option><option value="visit" data-en="Recorded visits">الزيارات المسجلة</option><option value="event" data-en="Events and reminders">المواعيد والتذكيرات</option></select>
-<select id="ls" aria-label="Sort"><option value="old" data-en="Longest unseen first">الأقدم زيارة أول</option><option value="name" data-en="By name">بالاسم</option></select>
-<input id="q" type="search" aria-label="Search" placeholder="ابحث" data-en="Search"></div>
-<p class="hp" id="lh"></p><div class="row selb" id="selB"></div><p class="mut" id="cnt"></p><div id="rows"></div><button id="more" data-en="Show more">اعرض المزيد</button>
+<div id="lh"></div>
+<div class="tools"><input id="q" type="search" aria-label="Search" placeholder="ابحث" data-en="Search"><select id="lk" aria-label="Type"><option value="doctor" data-en="Doctors">الدكاترة</option><option value="hospital" data-en="Hospitals and centres">المستشفيات والمراكز</option><option value="clinic" data-en="Clinics">العيادات</option><option value="pharmacy" data-en="Pharmacies on their own">الصيدليات المستقلة</option><option value="cpharm" data-en="Centre and hospital pharmacies">صيدليات المراكز والمستشفيات</option><option value="referral" data-en="Referral clinics">عيادات التحويل</option><option value="visit" data-en="Recorded visits">الزيارات المسجلة</option><option value="event" data-en="Events and reminders">المواعيد والتذكيرات</option></select>
+<select id="ls" aria-label="Sort"><option value="old" data-en="Longest unseen first">الأقدم زيارة أول</option><option value="name" data-en="By name">بالاسم</option></select></div>
+<div class="row selb"><p class="mut" id="cnt"></p><div class="row" id="selB"></div></div><div id="rows"></div><button id="more" data-en="Show more">اعرض المزيد</button>
 </section></main>
 
 <div class="w np upd" id="upW"><p class="mut" id="upT"></p></div>
+<dialog id="dMenu"><form><h2 data-en="Settings">الإعدادات</h2>
+<div class="set"><span data-en="Language">اللغة</span><button type="button" id="lang">English</button></div>
+<div class="set"><span><b data-en="Explanations">الشرح</b><small data-en="The ? marks that explain each part">علامات ؟ البتشرح كل جزء</small></span><button type="button" id="help"></button></div>
+<div class="set"><span><b data-en="App update">تحديث البرنامج</b><small id="upS" role="status"></small></span><button type="button" id="upC"></button></div>
+<button type="button" class="x" data-en="Cancel">إلغاء</button></form></dialog>
 <dialog id="dImp"><form><h2 data-en="Paste a list">الصق قائمة</h2>
 <label><span data-en="What is it?">القائمة دي حقت شنو؟</span><select id="ik"><option value="doctor" data-en="Doctors">دكاترة</option><option value="pharmacy" data-en="Pharmacies">صيدليات</option><option value="referral" data-en="Referral clinics">عيادات تحويل</option><option value="hospital" data-en="Hospitals and centres">مستشفيات ومراكز</option><option value="loc" data-en="Locations from MacroDroid">لوكيشنات من MacroDroid</option></select></label>
 <p class="mut" id="ih"></p>
@@ -47,7 +54,8 @@
 <p id="dl" class="mut"></p>
 <p class="hp" id="dh" data-en="Save keeps the doctor in your list. Save as visited now also counts a visit today.">"احفظ" بيخلي الدكتور في قائمتك. "احفظ وزرته هسه" بيحسب ليك زيارة الليلة كمان.</p>
 <p class="hp" id="dh2" data-en="The today button changes today’s list only. Delete removes the doctor from everything.">زر اليوم بيغير قائمة الليلة بس. "احذف" بيشيل الدكتور من كل شي.</p>
-<div class="row"><button class="p" type="submit" data-en="Save">احفظ</button><button type="button" id="dv" data-en="Save as visited now">احفظ وزرته هسه</button><button type="button" id="dph" data-en="Save, then add this place’s pharmacy">احفظ وأضف صيدلية المكان</button><button type="button" id="dt" data-en="Add to today">أضفه لليوم</button><button type="button" class="x" data-en="Cancel">إلغاء</button><button type="button" class="del" id="dd" data-en="Delete">احذف</button></div></form></dialog>
+<div class="row ex"><button type="button" id="dph" data-en="Save, then add this place’s pharmacy">احفظ وأضف صيدلية المكان</button><button type="button" id="dt" data-en="Add to today">أضفه لليوم</button><button type="button" class="del" id="dd" data-en="Delete">احذف</button></div>
+<div class="row"><button class="p" type="submit" data-en="Save">احفظ</button><button type="button" id="dv" data-en="Save as visited now">احفظ وزرته هسه</button><button type="button" class="x" data-en="Cancel">إلغاء</button></div></form></dialog>
 
 <dialog id="dSite"><form><h2 data-en="Place">المكان</h2>
 <label><span data-en="Name">الاسم</span><input id="sn" required></label>
@@ -58,9 +66,10 @@
 <div id="sph" class="phf"><p id="spl"></p><button type="button" id="sp" data-en="Add its pharmacy">أضف صيدلية المكان</button></div>
 <div class="g"><label><span data-en="Area">المنطقة</span><input id="sa" list="la" required></label><label><span data-en="City">المدينة</span><select id="sc" class="terr" required></select></label></div>
 <label><span data-en="Location">اللوكيشن</span><input id="sl" dir="ltr" placeholder="15.6445, 32.4777"></label>
+<button type="button" id="sg" data-en="Use my location">خد موقعي هسه</button>
 <p class="mut" data-en="In Google Maps, press and hold on the place, copy the numbers that appear, and paste them here.">في Google Maps اضغط مطولاً على المكان، انسخ الأرقام البتظهر، والصقها هنا.</p>
 <p id="se" role="alert"></p>
-<div class="row"><button class="p" type="submit" data-en="Save">احفظ</button><button type="button" id="st" data-en="Add to today">أضفه لليوم</button><button type="button" id="sg" data-en="Use my location">خد موقعي هسه</button><button type="button" class="x" data-en="Cancel">إلغاء</button><button type="button" class="del" id="sd" data-en="Delete">احذف</button></div></form></dialog>
+<div class="row"><button class="p" type="submit" data-en="Save">احفظ</button><button type="button" id="st" data-en="Add to today">أضفه لليوم</button><button type="button" class="x" data-en="Cancel">إلغاء</button><button type="button" class="del" id="sd" data-en="Delete">احذف</button></div></form></dialog>
 
 <dialog id="dSet"><form><h2 data-en="Build the plan">اعمل البلان</h2>
 <p class="hp" data-en="The usual settings are already filled in. If they suit you, just press Build plan.">الإعدادات العادية جاهزة. لو مناسباك، اضغط "اعمل البلان" طوالي.</p>
