@@ -13,7 +13,7 @@ The app opens with a sample list of invented doctors and three weeks of visits. 
 ## Set up
 
 1. **Start with my list**, then paste columns from Excel:
-   - Doctors: name, class (A, B or C), hospital or clinic, area, city, specialty, then optionally the days they work (`Sun Tue`, `Sun-Thu`, `الأحد الثلاثاء`)
+   - Doctors: name, class (A, B or C), hospital or clinic, area, city, specialty, then optionally the days they work (`Sun Tue`, `Sun-Thu`, `الأحد الثلاثاء`), and morning or evening (`AM`, `PM`, `صباح`, `مساء`)
    - Hospitals and referral clinics: name, area, city
    - Pharmacies: name, area, city, then optionally class, contact name, phone, and the hospital or centre they belong to
    - The city must be Khartoum or North Omdurman. Plain "Omdurman" counts as North Omdurman.
@@ -33,6 +33,8 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 - **Events and reminders** on Today (first when one is due) keeps presentations and promised visits until they are done. A doctor or place you link is added to that day's list. Phone notifications work only in the Android app.
 - A hospital's or centre's own pharmacy is listed with its doctors: use **Add its pharmacy**. Class A pharmacies are planned twice, others once. A pharmacy's contact opens in WhatsApp.
 - **Days they work**, in the doctor's form, keeps that doctor to those weekdays in the plan. None chosen means any day.
+- **Time they work** is morning, evening or any time. When some doctors have a time, Today is split into Morning, Any time and Evening, and from 2 pm the next step skips the morning places.
+- **Add another place or time** is for a doctor seen in two or three places, such as a hospital in the morning and a clinic in the evening. It is still one doctor with the same number of visits: the plan picks the place that suits the day's area, and each visit keeps the place it was made at.
 - Use **Details** for AM/PM, products, remarks, orders and feedback.
 
 ## Reports
