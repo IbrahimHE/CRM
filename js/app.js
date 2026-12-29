@@ -74,7 +74,7 @@ let tellT;
 let undoS=null; // everything as it was before the last deletion; any later change drops it
 const tell=(t,ms,u)=>{clearTimeout(tellT);$('undo').hidden=!u;$('msg').hidden=!t;$('msgT').textContent=t||'';if(ms)tellT=setTimeout(()=>tell(''),ms)};
 const slot=()=>mode=='demo'?'repSample':'repData'; // the sample never touches the real list
-function persist(){undoS=null;$('undo').hidden=true;try{localStorage[slot()]=JSON.stringify(S);if(mode=='local')localStorage.repRev=(+localStorage.repRev||0)+1}catch{tell(L('آخر تعديل ما اتحفظ في الجهاز ده. نزّل نسخة احتياطية هسه.','The last change was not saved on this device. Back up now.'))}}
+function persist(){undoS=null;$('undo').hidden=true;olMark();try{localStorage[slot()]=JSON.stringify(S);if(mode=='local')localStorage.repRev=(+localStorage.repRev||0)+1}catch{tell(L('آخر تعديل ما اتحفظ في الجهاز ده. نزّل نسخة احتياطية هسه.','The last change was not saved on this device. Back up now.'))}}
 const patch=(name,o)=>{for(const k in o)o[k]===null?delete S[name][k]:S[name][k]=o[k];persist()};
 const setDoc=(name,v)=>{S[name]=v;persist()};
 const visit=(date,id,v)=>{const m=date.slice(0,7),k=date+'_'+id;S.visits[m]??={};v?S.visits[m][k]=v:delete S.visits[m][k];persist()};
@@ -90,9 +90,9 @@ const kept=k=>{try{return localStorage[k]||null}catch{return null}},keep=(k,v)=>
 function connect(m){
   mode=m||(kept('repUse')=='sample'||!kept('repData')&&kept('repUse')!='real'?'demo':'local');
   undoS=null;sel=null;near='';fresh=null;const r=kept(slot());
-  try{S=r?load(r):mode=='demo'?demo():blank();if(r)morning()}
-  catch{S=mode=='demo'?demo():blank();if(mode=='local'){keep('repDataDamaged',r);tell(L('البيانات المحفوظة فيها مشكلة. استرجع آخر نسخة احتياطية من القوائم.','The saved data is damaged. Restore your last backup from Lists.'))}}
-  suggest();render()}
+  try{S=r?load(r):mode=='demo'?demo():blank();olWas=mode=='local'?olFlat(S):null;if(r)olQuiet(morning)}
+  catch{S=mode=='demo'?demo():blank();olWas=mode=='local'?olFlat(S):null;if(mode=='local'){keep('repDataDamaged',r);tell(L('البيانات المحفوظة فيها مشكلة. استرجع آخر نسخة احتياطية من القوائم.','The saved data is damaged. Restore your last backup from Lists.'))}}
+  olQuiet(suggest);render()}
 function use(m){keep('repUse',m=='demo'?'sample':'real');tell('');if(m=='local')navigator.storage?.persist?.().catch(()=>{});connect(m)}
 function save(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 const lastBk=()=>{try{return localStorage.repBackup||''}catch{return''}};
@@ -104,7 +104,7 @@ async function restore(file){let s; // a backup is always real data
   try{s=load(await file.text())}catch{tell(L('الملف ده ما نسخة احتياطية من البرنامج.','That file is not a backup from this planner.'));return}
   const n=Object.keys(s.doctors).length;if(mode=='demo')use('local');
   if(mode=='local'&&!isEmpty(S)&&!confirm(L(`النسخة فيها ${n} دكتور، وحتمسح كل البيانات الموجودة هسه وتحل محلها. نواصل؟`,`This backup has ${n} doctors. It will replace everything here now. Continue?`)))return;
-  S=s;mode='local';persist();tell(L('النسخة رجعت.','Backup restored.'),6000);render()}
+  S=s;mode='local';olHow='back';persist();olHow='';tell(L('النسخة رجعت.','Backup restored.')+(syOn()&&olGet().cur?L(' وأي شي محفوظ أونلاين وما موجود في النسخة حيرجع براه.',' Anything saved online that is not in the backup will come back by itself.'):''),9000);render()}
 
 /* ---- automatic copy to the app's developer. Off until a connection code is pasted on this device; the code is never in these files ---- */
 const CODE=/^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec#[\w-]{20,}$/;
@@ -121,14 +121,78 @@ async function sync(now){ // the real list only, a little after each change, and
     if(!j.ok)syErr=j.why=='key'?'key':'srv';else if(kept('repTo')==to){keep('repSentRev',rev);keep('repSentAt',stamp())}}
   catch{syErr='net'}
   syBusy=false;syNext=Date.now()+(syErr?3e5:12e4);syShow()}
-function syShow(){const on=syOn(),at=kept('repSentAt'),w=at?fmt(dt(at.slice(0,10)),{day:'numeric',month:'short'})+' '+at.slice(11,16):'';
+function syShow(){olShow();const on=syOn(),at=kept('repSentAt'),w=at?fmt(dt(at.slice(0,10)),{day:'numeric',month:'short'})+' '+at.slice(11,16):'';
   $('syT').textContent=L('نسخة تلقائية للمطور: ','Automatic copy to the developer: ')+(on?L('شغالة','on'):L('مقفولة','off'));$('syIn').hidden=on;if(document.activeElement!=$('syN'))$('syN').value=kept('repName')||'';$('syNow').hidden=$('syOff').hidden=!on;
   $('syS').textContent=!on?'':(syBusy?L('بنرسل…','Sending…'):syErr=='key'?L('الكود ما صحيح. وقّف وأدخل كود جديد.','The code was not accepted. Stop, then enter a new one.'):syErr=='srv'?L('الاستقبال فيه مشكلة. بنحاول تاني.','The receiving side had a problem. It will try again.'):syErr?L('ما قدرنا نرسل: يا النت مقطوع يا جهة الاستقبال ما جاهزة. بنحاول تاني براه.','Could not send: no internet, or the receiving side is not ready. It will try again by itself.'):syDirty()?L('في تعديلات لسه بتترسل.','Recent changes are about to be sent.'):L('كل شي وصل.','Everything has been sent.'))+(w?L(' آخر إرسال: ',' Last sent: ')+w+'.':'')}
 $('syGo').onclick=()=>{const c=$('syC').value.trim();if(!CODE.test(c)){$('syS').textContent=L('الكود ده ما كامل. انسخه كله زي ما وصلك.','That code is not complete. Copy all of it, exactly as you received it.');return}
-  keep('repTo',c);keep('repSentAt',null);keep('repSentRev',null);$('syC').value='';sync(true);syShow()};
+  keep('repTo',c);keep('repSentAt',null);keep('repSentRev',null);$('syC').value='';both(true);syShow()};
 $('syN').onchange=()=>{keep('repName',$('syN').value.trim()||null);keep('repSentRev','-');syNext=0;sync();syShow()}; // the new name goes with the next copy
-$('syNow').onclick=()=>sync(true);$('syOff').onclick=()=>{keep('repTo',null);keep('repSentAt',null);syErr='';syShow()};
-setInterval(()=>sync(),30000);addEventListener('online',()=>{syNext=0;sync()});
+$('syNow').onclick=()=>both(true);$('syOff').onclick=()=>{keep('repTo',null);keep('repSentAt',null);syErr='';syShow()};
+setInterval(()=>both(),30000);addEventListener('online',()=>{syNext=olNext=0;both()});setTimeout(()=>both(),3000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-olAt>12e4){olAt=0;both()}});
+
+/* ---- the same list online, for the rep's other devices or a new phone. It works through the same connection code, once the developer has given this device to a rep.
+   The list is seen as separate records (a doctor, a place, a visit...). Only records that changed are sent, and only what others changed comes back.
+   repOn: how far this device has read (cur), and a short mark of every record as it was online (base). repOnEd: when a record was changed here ---- */
+const OLK={d:'doctors',s:'sites',u:'units',e:'events'},olNew=()=>({cur:0,rep:'',base:{},wait:{},rev:'-'}),olRead=(k,z)=>{try{return JSON.parse(kept(k))||z}catch{return z}},olGet=()=>({...olNew(),...olRead('repOn',{})});
+let olWas=null,olHow='',olBusy=false,olErr='',olNext=0,olAt=0;
+const both=async now=>{await sync(now);await online(now)};
+function olHash(s){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
+  a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)}
+function olFlat(o){const f={};for(const p in OLK)for(const[i,x]of Object.entries(o[OLK[p]]))f[p+'/'+i]=JSON.stringify(x);
+  for(const m of Object.values(o.visits))for(const[k,x]of Object.entries(m))f['v/'+k]=JSON.stringify(x);
+  f['x/settings']=JSON.stringify(o.settings);if(o.plan)f['x/plan']=JSON.stringify(o.plan);if(Object.keys(o.report).length)f['x/report']=JSON.stringify(o.report);return f}
+function olBuild(f){const o=blank();for(const k in f){const p=k[0],i=k.slice(2),x=JSON.parse(f[k]);if(p=='x')o[i]=x;else if(p=='v')(o.visits[i.slice(0,7)]??={})[i]=x;else o[OLK[p]][i]=x}
+  // never keep a planned visit to someone who is gone
+  for(const d of Object.values(o.plan?.days||{}))for(const c of'dpr')if(d[c]?.some(i=>!o.doctors[i]&&!o.sites[i]))d[c]=d[c].filter(i=>o.doctors[i]||o.sites[i]);
+  return load(JSON.stringify(o))}
+// what the app changes by itself (the morning's list) gives way to what a person changed on another device
+const olQuiet=f=>{const w=olHow;olHow='auto';try{f()}finally{olHow=w}};
+// notes the time of every change. Only a deletion noted here is ever sent as a deletion: a list lost from the phone deletes nothing online
+function olMark(){if(mode!='local'||!syOn()&&!kept('repOn'))return;const f=olFlat(S),w=olWas||f,ed=olRead('repOnEd',{}),fresh=olHow=='back'&&!olGet().cur;olWas=f;let n=0;
+  for(const k of new Set([...Object.keys(f),...Object.keys(w)]))if(f[k]!==w[k]){if(olHow=='back'&&(fresh||!(k in f)))delete ed[k];else ed[k]=olHow=='auto'?ed[k]||.5:Date.now();n++}
+  if(n)keep('repOnEd',JSON.stringify(ed))}
+const olType=()=>{const a=document.activeElement;return!!document.querySelector('dialog[open]')||a?.matches('textarea,input:not([type=checkbox])')&&!['q','syN','syC'].includes(a.id)};
+async function online(now){
+  if(!syOn()||olBusy||olType())return;const dirty=kept('repRev')!=olGet().rev;
+  if(!now&&(Date.now()<olNext||!dirty&&(document.hidden||Date.now()-olAt<6e5)))return;
+  const to=kept('repTo'),[url,key]=to.split('#');olBusy=true;olErr='';syShow();let came=0,none=false;
+  try{for(let n=0;n<200;n++){
+    const raw=kept('repData'),st=olGet(),ed=olRead('repOnEd',{});let f={},some=false;
+    if(raw){const o=load(raw);some=!isEmpty(o);f=olFlat(o)}if(!n)none=!some;
+    let ch=[],lost=false;for(const k in f){if(st.base[k]!==olHash(f[k]))ch.push([k,f[k],Math.floor(ed[k]||0)])}
+    for(const k in st.base)if(!(k in f)){if(ed[k])ch.push([k,null,Math.floor(ed[k])]);else{delete st.base[k];lost=true}}
+    if(lost)st.cur=0;if(!some&&!Object.keys(st.base).length&&!ch.some(c=>c[1]===null))ch=[]; // an empty new phone has nothing to add, only to receive
+    // places before the doctors in them, and deleted places last
+    const w=c=>c[0][0]!='s'?1:c[1]===null?2:0;ch.sort((a,b)=>w(a)-w(b));let size=0;const part=ch.slice(0,300).filter((c,i)=>(size+=(c[1]||'').length)<3e5||!i),rest=ch.length>part.length;
+    const j=await(await fetch(url,{method:'POST',body:JSON.stringify({op:'sync',key,dev:syDev(),name:syName(),rep:st.rep,cur:st.cur,now:Date.now(),ch:part,rest}),signal:AbortSignal.timeout(60000)})).json();
+    if(!j.ok){olErr=j.why=='format'?'off':j.why||'srv';break}if(!Array.isArray(j.rows)){olErr='off';break}
+    if(kept('repTo')!=to||olType()&&j.rows.length)break; // asked again later: sending the same thing twice changes nothing
+    came+=olTake(j,st,f,part);if(!rest&&!j.more){olAt=Date.now();break}}}
+  catch(e){olErr=e instanceof TypeError||e.name=='TimeoutError'||e.name=='SyntaxError'?'net':'srv'}
+  olBusy=false;olNext=Date.now()+(olErr=='off'?6e5:olErr=='net'||olErr=='srv'?3e5:12e4);
+  if(came){if(mode=='local')render();else if(kept('repUse')!='sample')use('local');if(none&&mode=='local'&&!isEmpty(S))tell(L(`قائمتك رجعت من الأونلاين: ${Object.keys(S.doctors).length} دكتور.`,`Your list came back from online: ${Object.keys(S.doctors).length} doctors.`),12000)}
+  syShow()}
+// puts an answer into the list on this device; the number of records that changed here
+function olTake(j,st,f,part){const raw=kept('repData'),ed=olRead('repOnEd',{}),g=raw?olFlat(load(raw)):{},was={...g},same=k=>g[k]===f[k];let n=0;
+  st.rep=j.rep;st.cur=j.cur;st.at=stamp();
+  for(const[k,v]of part){if(v===null)delete st.base[k];else st.base[k]=olHash(v);if((g[k]??null)===v)delete ed[k]}
+  const rows=new Map(Object.entries(st.wait));for(const[k,v]of j.rows)rows.set(k,v);st.wait={};
+  const l=[...rows].filter(([k])=>/^([dsuev]\/.|x\/(plan|settings|report)$)/.test(k)&&!k.includes('__proto__')),gone=k=>k[0][0]=='s'&&k[1]===null;
+  const refs=new Set,ref=()=>{for(const k in g)if(k[0]=='d')for(const z of slots(JSON.parse(g[k])))refs.add('s/'+z.site)};
+  for(const[k,v]of l.filter(x=>!gone(x))){if(v===null)delete st.base[k];else st.base[k]=olHash(v);
+    if(!same(k))continue; // changed here while the answer was on its way: that goes out next
+    if(v===null)delete g[k];else g[k]=v;delete ed[k]}
+  for(const[k,v]of l)if(k[0]=='d'&&v!==null&&g[k]===v&&!g['s/'+JSON.parse(v).site]){st.wait[k]=v;delete g[k];delete st.base[k]} // its place is not here yet
+  ref();for(const[k]of l.filter(gone)){delete st.base[k];if(!same(k))continue;if(refs.has(k)&&g[k])ed[k]=Date.now();else{delete g[k];delete ed[k]}} // a place that still has a doctor here stays, and goes back online
+  for(const k of new Set([...Object.keys(g),...Object.keys(was)]))if(g[k]!==was[k])n++;
+  let h=g;if(n){const o=olBuild(g);h=olFlat(o);try{localStorage.repData=JSON.stringify(o)}catch{throw Error('full')}keep('repRev',(+kept('repRev')||0)+1);if(mode=='local'){S=o;olWas=h;undoS=null;$('undo').hidden=true;sel=null}}
+  for(const k in ed)if(!(k in h)&&!(k in st.base))delete ed[k];
+  const left=Object.keys(h).some(k=>st.base[k]!==olHash(h[k]))||Object.keys(st.base).some(k=>!(k in h));
+  st.rev=left?'-':kept('repRev');keep('repOnEd',JSON.stringify(ed));keep('repOn',JSON.stringify(st));return n}
+function olShow(){const st=olGet(),at=st.at,e=$('syD');e.hidden=!syOn();
+  e.textContent=olBusy?L('قائمتك أونلاين: بنشيك…','Your list online: checking…'):{off:L('القائمة أونلاين لسه ما اتفتحت من جهة المطور.','The online list has not been switched on by the developer yet.'),wait:L('القائمة أونلاين: منتظرين المطور يوافق على الجهاز ده.','Your list online: waiting for the developer to approve this device.'),rep:L('الجهاز ده اتربط بمندوب تاني، فما اترسل شي. كلّم المطور.','This device was given to another rep, so nothing was sent. Tell the developer.'),key:'',net:L('القائمة أونلاين: ما في نت هسه. تعديلاتك محفوظة هنا وبتترسل بعدين.','Your list online: no connection now. Your changes are safe here and go later.')}[olErr]??(olErr?L('القائمة أونلاين فيها مشكلة هسه. تعديلاتك محفوظة هنا، وبنحاول تاني.','The online list had a problem. Your changes are safe here, and it will try again.'):!st.cur&&!at?'':kept('repRev')!=st.rev?L('قائمتك أونلاين: في تعديلات لسه بتترسل.','Your list online: recent changes are about to be sent.'):L('قائمتك محفوظة أونلاين، وبترجع ليك في أي موبايل جديد.','Your list is saved online and comes back on a new phone.'));
+  if(at&&!olBusy&&olErr!='rep')e.textContent+=L(' آخر مرة: ',' Last time: ')+fmt(dt(at.slice(0,10)),{day:'numeric',month:'short'})+' '+at.slice(11,16)+'.'}
 /* ---- helpers ---- */
 const all=()=>Object.values(S.visits).flatMap(m=>Object.entries(m));
 // visits counted: in the plan once there is one, before that in the last 30 days
@@ -697,7 +761,7 @@ const A={
   note:b=>editVisit(day+'_'+b.dataset.i),
   addT:b=>{addT(b.dataset.i,b.dataset.p);replan()},set:()=>setF(),re(){make()},imp:()=>impO(),track};
 for(const z of['main','header'])document.querySelector(z).addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const k=b.dataset.a,i=b.dataset.i,card=!!b.closest('.go');A[k](b);if(['aph','ev','show','loc','edit','note','set','imp','me','newp','order','adoc','reg','pdf','send','sendT','xls','unit'].includes(k))return;render();if(i)[...document.querySelectorAll(`[data-a="${k}"]`)].find(x=>x.dataset.i==i)?.focus({preventScroll:true});if(k=='arr'&&card)toStop(i)});
-document.querySelector('nav').onclick=e=>{const v=e.target.closest('[data-v]')?.dataset.v;if(v){if(v!=view){foldAuto();scrollTo(0,0)}view=v;if(v=='today'){day=today();suggest()}render()}};
+document.querySelector('nav').onclick=e=>{const v=e.target.closest('[data-v]')?.dataset.v;if(v){if(v!=view){foldAuto();scrollTo(0,0)}view=v;if(v=='today'){day=today();olQuiet(suggest)}render()}};
 $('help').onclick=()=>{help=!help;keep('repHelp',help?null:'off');if(help){keep('repSeen',null);seenH=null;opn.clear()}render()}; // shown again: open once more, as on the first day
 document.querySelectorAll('[data-ic]').forEach(e=>e.innerHTML=ic(e.dataset.ic));$('setB').onclick=()=>open('dMenu');$('msgX').onclick=()=>tell('');
 // every window: its title and a close button stay at the top while it scrolls. The title takes the focus, so the keyboard does not jump up
@@ -784,7 +848,7 @@ sub('dUnit',()=>{const g=i=>$(i).value.trim();if(!g('un')||!g('uh'))return false
 $('exp').onclick=()=>{const rows=[['date','time','name','type','class','place','area','city','note','am_pm','main_product','reminder','other_products','order']];for(const[k,v]of all().sort((a,b)=>a[0].localeCompare(b[0]))){let id=k.slice(11),ar=id[0]=='@';if(ar)id=id.slice(1).replace('~PM','');const d=S.doctors[id],s=d?S.sites[where(id,k.slice(0,10))]||{}:S.sites[id];if(!s)continue;rows.push([k.slice(0,10),v.late?'':v.at?.slice(11,16),nm((d||s).name),ar?'arrival':d?'doctor':s.kind,d?.cls,nm(s.name),nm(s.area),nm(s.city),v.note,...ar?[]:[shift(v),v.prod,v.rem,(v.more||[]).join(', '),v.order]])}
   save('visits.csv',toCsv(rows),'text/csv')};
 const toCsv=rows=>'\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"').join(',')).join('\r\n');
-setInterval(()=>{if(today()!=seen){if(day==seen)day=today();seen=today();from0=null;morning();suggest();render()}},30000);
+setInterval(()=>{if(today()!=seen){if(day==seen)day=today();seen=today();from0=null;olQuiet(()=>{morning();suggest()});render()}},30000);
 connect();
 if(gps)navigator.permissions?.query({name:'geolocation'}).then(p=>p.state=='granted'&&locate().then(p=>{from0=p;render()})).catch(()=>{});
 addEventListener('storage',e=>{if(e.key==slot()&&e.newValue)connect(mode)}); // same planner open in another tab
@@ -826,5 +890,5 @@ dH.addEventListener('click',e=>{const a=e.target.closest('[data-h]')?.dataset.h;
     if(near&&near.length)return hPick();dH.close();return A.newp()}
   if(a=='new'){dH.close();return A.newp()}
   hSave();const i=hS;dH.close();if(a=='doc'){editDoc(null,i);atStop=i}else{tell(L('الزيارة اتسجلت: ','Visit recorded: ')+nm(S.sites[i].name),6000);askProd(hNew,today())}});
-window.__rep={sync,get S(){return S},get mode(){return mode}};
+window.__rep={sync,online,get S(){return S},get mode(){return mode}};
 }

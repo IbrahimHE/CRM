@@ -65,7 +65,7 @@ Keep the folder together: `index.html` does not work without `css` and `js`.
 ## Your data
 
 - Everything stays in the browser on that device, unless **Lists > Automatic copy to the developer** is switched on there with a connection code. It then sends the list and visits after each change, until **Stop sending** is pressed. Each device is saved in its own folder, under the name typed there. The code is a secret: never put it in this repository.
-- Devices do not share one list: each phone or browser has its own.
+- Each phone or browser has its own list, unless the developer has given several devices to the same rep. Then they share one list online: only the records that changed are sent, visits from all devices are added together, and when the same record was changed on two devices the later change stays. A new phone gets the whole list back. Everything is saved on the device first, so the app works without internet. The sample list never leaves the device.
 - Clearing the browser's data deletes it. Use **Lists > Backup, download and sample list > Back up everything** every week.
 - Never add lists, reports, photos or backups to this repository: it is public.
 - Do not record patient details.
