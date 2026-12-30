@@ -13,7 +13,7 @@ The app opens with a sample list of invented doctors and three weeks of visits. 
 ## Set up
 
 1. **Start with my list**, then paste columns from Excel:
-   - Doctors: name, class (A, B or C), hospital or clinic, area, city, specialty, then optionally the days they work (`Sun Tue`, `Sun-Thu`, `الأحد الثلاثاء`), and morning or evening (`AM`, `PM`, `صباح`, `مساء`)
+   - Doctors: name, class (A, B or C), hospital or clinic, area, city, specialty, then optionally the days they work (`Sun Tue`, `Sun-Thu`, `الأحد الثلاثاء`), morning or evening (`AM`, `PM`, `صباح`, `مساء`), and a phone number
    - Hospitals and referral clinics: name, area, city
    - Pharmacies: name, area, city, then optionally class, contact name, phone, and the hospital or centre they belong to
    - The city must be Khartoum or North Omdurman. Plain "Omdurman" counts as North Omdurman.
@@ -45,7 +45,9 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 
 ## Edit or delete
 
-In **Lists**, choose a kind (doctors, pharmacies, visits...), narrow it by search, class or area, and tap any doctor, place or recorded visit. **Add** holds a new doctor, a new place and pasting a list. The line under the title says whether the list is saved online, and opens that part of Settings. **Undo** appears after a deletion.
+In **Lists**, choose a kind (doctors, pharmacies, visits...), narrow it by search, class or area, and tap any doctor or place to see its card (contact, where and when they work, last and next visit, latest visits), with **Edit** at the bottom. Recorded visits open for editing at once. **Add** holds a new doctor, a new place and pasting a list. Searching looks in every section at once. The line under the title says whether the list is saved online, and opens that part of Settings.
+
+The round arrows at the top of every page show the same with a dot: green is saved online, amber needs attention, grey is not connected or not sent yet. Tap them to sync now and look for a new version. **Undo** appears after a deletion.
 
 ## Files
 
