@@ -136,7 +136,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
    The list is seen as separate records (a doctor, a place, a visit...). Only records that changed are sent, and only what others changed comes back.
    repOn: how far this device has read (cur), and a short mark of every record as it was online (base). repOnEd: when a record was changed here ---- */
 const OLK={d:'doctors',s:'sites',u:'units',e:'events'},olNew=()=>({cur:0,rep:'',base:{},wait:{},rev:'-'}),olRead=(k,z)=>{try{return JSON.parse(kept(k))||z}catch{return z}},olGet=()=>({...olNew(),...olRead('repOn',{})});
-let olWas=null,olHow='',olBusy=false,olErr='',olNext=0,olAt=0;
+let olWas=null,olHow='',olBusy=false,olErr='',olTo='',olNext=0,olAt=0;
 const both=async now=>{await sync(now);await online(now)};
 function olHash(s){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
   a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)}
@@ -167,7 +167,11 @@ async function online(now){
     // places before the doctors in them, and deleted places last
     const w=c=>c[0][0]!='s'?1:c[1]===null?2:0;ch.sort((a,b)=>w(a)-w(b));let size=0;const part=ch.slice(0,300).filter((c,i)=>(size+=(c[1]||'').length)<3e5||!i),rest=ch.length>part.length;
     const j=await(await fetch(url,{method:'POST',body:JSON.stringify({op:'sync',key,dev:syDev(),name,rep:st.rep,cur:st.cur,now:Date.now(),ch:part,rest}),signal:AbortSignal.timeout(60000)})).json();
-    if(!j.ok){olErr=j.why=='format'?'off':j.why||'srv';break}if(!Array.isArray(j.rows)){olErr='off';break}
+    if(!j.ok){olErr=j.why=='format'?'off':j.why||'srv';
+      if(olErr=='rep'){ // the developer typed another name for this device: ask which (asking sends no records and changes nothing), and offer to move there
+        const q=await(await fetch(url,{method:'POST',body:JSON.stringify({op:'sync',key,dev:syDev(),name,rep:'',cur:0,now:Date.now(),ch:[],rest:true}),signal:AbortSignal.timeout(60000)})).json(),old=olTo;olTo=q.ok&&q.rep||'';
+        if(olTo&&olTo!=old)tell(L(`الجهاز ده بقى باسم «${olTo}». افتح القوائم، نسخة تلقائية للمطور، عشان تواصل.`,`This device now has the name “${olTo}”. Open Lists, Automatic copy to the developer, to continue.`),12000)}
+      break}if(!Array.isArray(j.rows)){olErr='off';break}
     if(kept('repTo')!=to||olType()&&j.rows.length)break; // asked again later: sending the same thing twice changes nothing
     st.name=name;came+=olTake(j,st,f,part);if(!rest&&!j.more){olAt=Date.now();break}}}
   catch(e){olErr=e instanceof TypeError||e.name=='TimeoutError'||e.name=='SyntaxError'?'net':'srv'}
@@ -191,9 +195,11 @@ function olTake(j,st,f,part){const raw=kept('repData'),ed=olRead('repOnEd',{}),g
   for(const k in ed)if(!(k in h)&&!(k in st.base))delete ed[k];
   const left=Object.keys(h).some(k=>st.base[k]!==olHash(h[k]))||Object.keys(st.base).some(k=>!(k in h));
   st.rev=left?'-':kept('repRev');keep('repOnEd',JSON.stringify(ed));keep('repOn',JSON.stringify(st));return n}
-function olShow(){const st=olGet(),at=st.at,e=$('syD');e.hidden=!syOn();
-  e.textContent=olBusy?L('قائمتك أونلاين: بنشيك…','Your list online: checking…'):{off:L('القائمة أونلاين لسه ما اتفتحت من جهة المطور.','The online list has not been switched on by the developer yet.'),wait:L('القائمة أونلاين: منتظرين المطور يوافق على الجهاز ده.','Your list online: waiting for the developer to approve this device.'),rep:L('الجهاز ده اتربط بمندوب تاني، فما اترسل شي. كلّم المطور.','This device was given to another rep, so nothing was sent. Tell the developer.'),key:'',net:L('القائمة أونلاين: ما في نت هسه. تعديلاتك محفوظة هنا وبتترسل بعدين.','Your list online: no connection now. Your changes are safe here and go later.')}[olErr]??(olErr?L('القائمة أونلاين فيها مشكلة هسه. تعديلاتك محفوظة هنا، وبنحاول تاني.','The online list had a problem. Your changes are safe here, and it will try again.'):!st.cur&&!at?'':kept('repRev')!=st.rev?L('قائمتك أونلاين: في تعديلات لسه بتترسل.','Your list online: recent changes are about to be sent.'):L('قائمتك محفوظة أونلاين، وبترجع ليك في أي موبايل جديد.','Your list is saved online and comes back on a new phone.'));
+function olShow(){const st=olGet(),at=st.at,e=$('syD'),b=$('syMv'),mv=syOn()&&olErr=='rep'&&olTo;e.hidden=!syOn();b.hidden=!mv;b.disabled=olBusy;if(mv)b.textContent=L(`واصل باسم «${olTo}»`,`Continue as “${olTo}”`);
+  e.textContent=olBusy?L('قائمتك أونلاين: بنشيك…','Your list online: checking…'):{off:L('القائمة أونلاين لسه ما اتفتحت من جهة المطور.','The online list has not been switched on by the developer yet.'),wait:L('القائمة أونلاين: منتظرين المطور يوافق على الجهاز ده.','Your list online: waiting for the developer to approve this device.'),rep:olTo?L(`الجهاز ده اتربط باسم مندوب تاني: «${olTo}». ما بيترسل شي لحدي ما تضغط الزر تحت. بعدها قائمة الجهاز ده بتتحفظ بالاسم ده، ولو الاسم عنده قائمة أونلاين الاتنين بيتجمعوا.`,`This device was given to another rep name: “${olTo}”. Nothing is sent until you press the button below. This device’s list is then saved under that name. If that name already has a list online, the two are joined.`):L('الجهاز ده اتربط بمندوب تاني، فما اترسل شي. كلّم المطور.','This device was given to another rep, so nothing was sent. Tell the developer.'),key:'',net:L('القائمة أونلاين: ما في نت هسه. تعديلاتك محفوظة هنا وبتترسل بعدين.','Your list online: no connection now. Your changes are safe here and go later.')}[olErr]??(olErr?L('القائمة أونلاين فيها مشكلة هسه. تعديلاتك محفوظة هنا، وبنحاول تاني.','The online list had a problem. Your changes are safe here, and it will try again.'):!st.cur&&!at?'':kept('repRev')!=st.rev?L('قائمتك أونلاين: في تعديلات لسه بتترسل.','Your list online: recent changes are about to be sent.'):L('قائمتك محفوظة أونلاين، وبترجع ليك في أي موبايل جديد.','Your list is saved online and comes back on a new phone.'));
   if(at&&!olBusy&&olErr!='rep')e.textContent+=L(' آخر مرة: ',' Last time: ')+fmt(dt(at.slice(0,10)),{day:'numeric',month:'short'})+' '+at.slice(11,16)+'.'}
+// start again under the new name: everything here goes there, and what is already there stays unless it was changed here later. The old name's list online is not touched
+$('syMv').onclick=()=>{if(!olTo||olErr!='rep'||olBusy)return;keep('repOn',JSON.stringify({...olNew(),rep:olTo}));olTo='';olErr='';online(true)};
 /* ---- helpers ---- */
 const all=()=>Object.values(S.visits).flatMap(m=>Object.entries(m));
 // visits counted: in the plan once there is one, before that in the last 30 days
