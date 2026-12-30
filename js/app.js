@@ -116,9 +116,9 @@ const syOn=()=>CODE.test(kept('repTo')||''),syDirty=()=>!kept('repSentAt')||kept
 async function sync(now){ // the real list only, a little after each change, and again later when there is no internet
   if(!syOn()||syBusy||!now&&(!syDirty()||Date.now()<syNext))return;
   let d;try{d=load(kept('repData'));if(isEmpty(d))return}catch{return}
-  const to=kept('repTo'),[url,key]=to.split('#'),rev=kept('repRev');syBusy=true;syErr='';syShow();
+  const to=kept('repTo'),[url,key]=to.split('#'),rev=kept('repRev'),own=kept('repName');syBusy=true;syErr='';syShow();
   try{const j=await(await fetch(url,{method:'POST',body:JSON.stringify({key,dev:syDev(),name:syName(),sent:stamp(),data:d}),signal:AbortSignal.timeout(60000)})).json();
-    if(!j.ok)syErr=j.why=='key'?'key':'srv';else if(kept('repTo')==to){keep('repSentRev',rev);keep('repSentAt',stamp())}}
+    if(!j.ok)syErr=j.why=='key'?'key':'srv';else if(kept('repTo')==to){keep('repSentRev',kept('repName')==own?rev:'-');keep('repSentAt',stamp())}}
   catch{syErr='net'}
   syBusy=false;syNext=Date.now()+(syErr?3e5:12e4);syShow()}
 function syShow(){olShow();const on=syOn(),at=kept('repSentAt'),w=at?fmt(dt(at.slice(0,10)),{day:'numeric',month:'short'})+' '+at.slice(11,16):'';
@@ -126,7 +126,8 @@ function syShow(){olShow();const on=syOn(),at=kept('repSentAt'),w=at?fmt(dt(at.s
   $('syS').textContent=!on?'':(syBusy?L('بنرسل…','Sending…'):syErr=='key'?L('الكود ما صحيح. وقّف وأدخل كود جديد.','The code was not accepted. Stop, then enter a new one.'):syErr=='srv'?L('الاستقبال فيه مشكلة. بنحاول تاني.','The receiving side had a problem. It will try again.'):syErr?L('ما قدرنا نرسل: يا النت مقطوع يا جهة الاستقبال ما جاهزة. بنحاول تاني براه.','Could not send: no internet, or the receiving side is not ready. It will try again by itself.'):syDirty()?L('في تعديلات لسه بتترسل.','Recent changes are about to be sent.'):L('كل شي وصل.','Everything has been sent.'))+(w?L(' آخر إرسال: ',' Last sent: ')+w+'.':'')}
 $('syGo').onclick=()=>{const c=$('syC').value.trim();if(!CODE.test(c)){$('syS').textContent=L('الكود ده ما كامل. انسخه كله زي ما وصلك.','That code is not complete. Copy all of it, exactly as you received it.');return}
   keep('repTo',c);keep('repSentAt',null);keep('repSentRev',null);$('syC').value='';both(true);syShow()};
-$('syN').onchange=()=>{keep('repName',$('syN').value.trim()||null);keep('repSentRev','-');syNext=0;sync();syShow()}; // the new name goes with the next copy
+$('syN').oninput=()=>{keep('repName',$('syN').value.trim()||null);keep('repSentRev','-')}; // kept while typing: a phone may close the page before the box is left
+$('syN').onchange=()=>{$('syN').oninput();both(true);syShow()}; // the new name goes out at once, to the copy and to the list of devices
 $('syNow').onclick=()=>both(true);$('syOff').onclick=()=>{keep('repTo',null);keep('repSentAt',null);syErr='';syShow()};
 setInterval(()=>both(),30000);addEventListener('online',()=>{syNext=olNext=0;both()});setTimeout(()=>both(),3000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-olAt>12e4){olAt=0;both()}});
@@ -154,9 +155,9 @@ function olMark(){if(mode!='local'||!syOn()&&!kept('repOn'))return;const f=olFla
   if(n)keep('repOnEd',JSON.stringify(ed))}
 const olType=()=>{const a=document.activeElement;return!!document.querySelector('dialog[open]')||a?.matches('textarea,input:not([type=checkbox])')&&!['q','syN','syC'].includes(a.id)};
 async function online(now){
-  if(!syOn()||olBusy||olType())return;const dirty=kept('repRev')!=olGet().rev;
+  if(!syOn()||olBusy||olType())return;const dirty=kept('repRev')!=olGet().rev||syName()!=olGet().name;
   if(!now&&(Date.now()<olNext||!dirty&&(document.hidden||Date.now()-olAt<6e5)))return;
-  const to=kept('repTo'),[url,key]=to.split('#');olBusy=true;olErr='';syShow();let came=0,none=false;
+  const to=kept('repTo'),[url,key]=to.split('#');const name=syName();olBusy=true;olErr='';syShow();let came=0,none=false;
   try{for(let n=0;n<200;n++){
     const raw=kept('repData'),st=olGet(),ed=olRead('repOnEd',{});let f={},some=false;
     if(raw){const o=load(raw);some=!isEmpty(o);f=olFlat(o)}if(!n)none=!some;
@@ -165,10 +166,10 @@ async function online(now){
     if(lost)st.cur=0;if(!some&&!Object.keys(st.base).length&&!ch.some(c=>c[1]===null))ch=[]; // an empty new phone has nothing to add, only to receive
     // places before the doctors in them, and deleted places last
     const w=c=>c[0][0]!='s'?1:c[1]===null?2:0;ch.sort((a,b)=>w(a)-w(b));let size=0;const part=ch.slice(0,300).filter((c,i)=>(size+=(c[1]||'').length)<3e5||!i),rest=ch.length>part.length;
-    const j=await(await fetch(url,{method:'POST',body:JSON.stringify({op:'sync',key,dev:syDev(),name:syName(),rep:st.rep,cur:st.cur,now:Date.now(),ch:part,rest}),signal:AbortSignal.timeout(60000)})).json();
+    const j=await(await fetch(url,{method:'POST',body:JSON.stringify({op:'sync',key,dev:syDev(),name,rep:st.rep,cur:st.cur,now:Date.now(),ch:part,rest}),signal:AbortSignal.timeout(60000)})).json();
     if(!j.ok){olErr=j.why=='format'?'off':j.why||'srv';break}if(!Array.isArray(j.rows)){olErr='off';break}
     if(kept('repTo')!=to||olType()&&j.rows.length)break; // asked again later: sending the same thing twice changes nothing
-    came+=olTake(j,st,f,part);if(!rest&&!j.more){olAt=Date.now();break}}}
+    st.name=name;came+=olTake(j,st,f,part);if(!rest&&!j.more){olAt=Date.now();break}}}
   catch(e){olErr=e instanceof TypeError||e.name=='TimeoutError'||e.name=='SyntaxError'?'net':'srv'}
   olBusy=false;olNext=Date.now()+(olErr=='off'?6e5:olErr=='net'||olErr=='srv'?3e5:12e4);
   if(came){if(mode=='local')render();else if(kept('repUse')!='sample')use('local');if(none&&mode=='local'&&!isEmpty(S))tell(L(`قائمتك رجعت من الأونلاين: ${Object.keys(S.doctors).length} دكتور.`,`Your list came back from online: ${Object.keys(S.doctors).length} doctors.`),12000)}
