@@ -8,7 +8,7 @@ On Android, open the link in Chrome, then choose **Add to Home screen** and allo
 
 ## Try it first
 
-The app opens with a sample list of invented doctors and three weeks of visits. Tick visits, edit entries and make reports in it: changes are saved, but kept apart from the real list, and its reports are marked as sample data. **Start with my list** opens the real list; **Lists > Backup, download and sample list > Try the sample list** goes back; **Reset sample** starts the sample again.
+The app opens with a sample list of invented doctors and three weeks of visits. Tick visits, edit entries and make reports in it: changes are saved, but kept apart from the real list, and its reports are marked as sample data. **Start with my list** opens the real list; **Settings > Backup, download and sample list > Try the sample list** goes back; **Reset sample** starts the sample again.
 
 ## Set up
 
@@ -45,7 +45,7 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 
 ## Edit or delete
 
-In **Lists**, tap any doctor, place or recorded visit. **Undo** appears after a deletion.
+In **Lists**, choose a kind (doctors, pharmacies, visits...), narrow it by search, class or area, and tap any doctor, place or recorded visit. **Add** holds a new doctor, a new place and pasting a list. The line under the title says whether the list is saved online, and opens that part of Settings. **Undo** appears after a deletion.
 
 ## Files
 
@@ -64,8 +64,8 @@ Keep the folder together: `index.html` does not work without `css` and `js`.
 
 ## Your data
 
-- Everything stays in the browser on that device, unless **Lists > Automatic copy to the developer** is switched on there with a connection code. It then sends the list and visits after each change, until **Stop sending** is pressed. Each device is saved in its own folder, under the name typed there. The code is a secret: never put it in this repository.
+- Everything stays in the browser on that device, unless **Settings > Automatic copy to the developer** is switched on there with a connection code. It then sends the list and visits after each change, until **Stop sending** is pressed. Each device is saved in its own folder, under the name typed there. The code is a secret: never put it in this repository.
 - Each phone or browser has its own list, unless the developer has given several devices to the same rep. Then they share one list online: only the records that changed are sent, visits from all devices are added together, and when the same record was changed on two devices the later change stays. A new phone gets the whole list back. Everything is saved on the device first, so the app works without internet. The sample list never leaves the device.
-- Clearing the browser's data deletes it. Use **Lists > Backup, download and sample list > Back up everything** every week.
+- Clearing the browser's data deletes it. Use **Settings > Backup, download and sample list > Back up everything** every week.
 - Never add lists, reports, photos or backups to this repository: it is public.
 - Do not record patient details.
