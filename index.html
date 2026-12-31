@@ -81,10 +81,15 @@
 <div id="sph" class="phf"><p id="spl"></p><button type="button" id="sp" data-en="Add its pharmacy">أضف صيدلية المكان</button></div>
 <div class="g"><label><span data-en="Area">المنطقة</span><input id="sa" list="la" required></label><label><span data-en="City">المدينة</span><select id="sc" class="terr" required></select></label></div>
 <label><span data-en="Location">اللوكيشن</span><input id="sl" dir="ltr" placeholder="15.6445, 32.4777"></label>
-<button type="button" id="sg" data-en="Use my location">خد موقعي هسه</button>
+<div class="row"><button type="button" id="smB" data-en="Choose on the map">اختاره من الخريطة</button><button type="button" id="sg" data-en="Use my location">خد موقعي هسه</button></div><p id="sm" role="status"></p>
 <p class="mut" data-en="In Google Maps, press and hold on the place, copy the numbers that appear, and paste them here.">في Google Maps اضغط مطولاً على المكان، انسخ الأرقام البتظهر، والصقها هنا.</p>
 <p id="se" role="alert"></p>
 <div class="row"><button class="p" type="submit" data-en="Save">احفظ</button><button type="button" id="st" data-en="Add to today">أضفه لليوم</button><button type="button" class="x" data-en="Cancel">إلغاء</button><button type="button" class="del" id="sd" data-en="Delete">احذف</button></div></form></dialog>
+
+<dialog id="dMap"><form><h2 data-en="Choose the location">حدد اللوكيشن</h2>
+<div id="pm" class="map" tabindex="0" role="application"><div id="pmL"></div><i id="pmO" hidden></i><i id="pmD" hidden></i><svg class="pin" viewBox="0 0 40 50" aria-hidden="true"><path d="M20 49S37 32 37 18.500a17 17 0 0 0-34 0C3 32 20 49 20 49z"/><circle cx="20" cy="18.500" r="6"/></svg><div class="zm"><button type="button" id="pmI">+</button><button type="button" id="pmU">–</button></div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+<div><b id="pmN" dir="auto"></b><p id="pmS" role="status"></p></div>
+<button type="button" class="x" data-en="Cancel">إلغاء</button><div class="row"><button class="p" type="submit" data-en="Use this location">استخدم الموقع ده</button><button type="button" id="pmMeB"></button></div></form></dialog>
 
 <dialog id="dSet"><form><h2 data-en="Build the plan">اعمل البلان</h2>
 <p class="hp" data-en="The usual settings are already filled in. If they suit you, just press Build plan.">الإعدادات العادية جاهزة. لو مناسباك، اضغط "اعمل البلان" طوالي.</p>
