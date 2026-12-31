@@ -28,6 +28,7 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 - **Do this now**, at the top of **Today**, always gives the next step: where to go, who to tick, what is missing, then the report. Missed visits are worked into the plan the next time it is opened in the morning. New doctors, unplanned visits and class changes update it straight away, and each doctor shows the date of the next visit.
 - **Working in another area today?** changes today's tasks to the area you choose, or to the area of the nearest saved place with **Update tasks from my location**. Visits already made today stay, and replaced doctors go back into the rest of the plan. **Undo** puts the list back.
 - **I'm here** records the arrival and, the first time, the place's location. **Check me in automatically** does this after a minute within 200 metres, while the page stays open.
+- On Today only the place that matters now is open; the others are one line until tapped. The next step (**I'm here**, who is left to tick, the report) stays in a bar above the menu while its card is out of sight. A doctor's name opens their card, and the pencil on a finished visit opens its details.
 - Ticking a doctor asks which medicines you presented (first tap is the main product, second the reminder) and whether to come back on another day.
 - Explanations open the first time a part is seen, then wait behind its **?**. Language and hiding the explanations are in the settings button at the top.
 - **Events and reminders** on Today (first when one is due) keeps presentations and promised visits until they are done. A doctor or place you link is added to that day's list. Phone notifications work only in the Android app.
@@ -47,7 +48,7 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 
 In **Lists**, choose a kind (doctors, pharmacies, visits...), narrow it by search, class or area, and tap any doctor or place to see its card (contact, where and when they work, last and next visit, latest visits), with **Edit** at the bottom. Recorded visits open for editing at once. **Add** holds a new doctor, a new place and pasting a list. Searching looks in every section at once. The line under the title says whether the list is saved online, and opens that part of Settings.
 
-The round arrows at the top of every page show the same with a dot: green is saved online, amber needs attention, grey is not connected or not sent yet. Tap them to sync now and look for a new version. **Undo** appears after a deletion.
+The round arrows at the top of every page show the same with a mark: a green tick is saved online, an amber exclamation mark needs attention, a grey dash is not connected or not sent yet. Tap them to sync now and look for a new version. **Undo** appears after a deletion.
 
 ## Files
 
