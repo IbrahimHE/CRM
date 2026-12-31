@@ -427,7 +427,7 @@ function mapD(){
   mapK=key;mapE=e;b.append(e)}
 document.addEventListener('toggle',e=>{if(e.target.dataset?.k=='map')mapD()},true);
 /* ---- choosing a location on the map: the pin stays in the middle and the map moves under it. Nothing is saved until the form is saved ---- */
-let pc=null,pz=16,pmOld=null,pmMe=null,pmHad=new Map,pmNet=null;const pmT=new Map;
+let pmFound='',pmLast='',pc=null,pz=16,pmOld=null,pmMe=null,pmHad=new Map,pmNet=null;const pmT=new Map;
 // where to start: what is in the form, else the other places of that area, else of that city
 function pmFrom(){const c=coords($('sl').value),old=S.sites[cur];pmOld=hasLoc(old||{})?{lat:+old.lat,lng:+old.lng}:null;if(c)return[c,17,pmOld?'':L('ده الموقع المكتوب في الفورم.','This is the location written in the form.')];
   const ci=nm(TERR[$('sc').value]||''),a=norm($('sa').value),l=Object.values(S.sites).filter(x=>hasLoc(x)&&(!ci||nm(x.city)==ci)),near=a?l.filter(x=>norm(x.area)==a):[],mid=l=>({lat:l.reduce((n,x)=>n+ +x.lat,0)/l.length,lng:l.reduce((n,x)=>n+ +x.lng,0)/l.length});
@@ -439,11 +439,22 @@ function pmDraw(){const e=$('pm'),W=e.clientWidth,H=e.clientHeight;if(!W||!pc)re
   for(const[i,p]of[['pmO',pmOld],['pmD',pmMe]]){$(i).hidden=!p;if(p){const q=mpx(p,pz);$(i).style.left=q[0]-ox+'px';$(i).style.top=q[1]-oy+'px'}}pmText()}
 const dist=k=>k<1?Math.round(k*1000/10)*10+L(' متر',' m'):k.toFixed(1)+L(' كم',' km');
 function pmText(){const k=pmOld&&km(pmOld,pc);$('pmS').className=k>1?'late':'mut';
-  $('pmS').textContent=pmNet===false?L('الخريطة محتاجة نت. تقدر تقفلها وتستخدم "خد موقعي هسه" أو تكتب الأرقام.','The map needs internet. You can close it and use Use my location, or type the numbers.'):k>.015?L(`${dist(k)} من الموقع المحفوظ.`,`${dist(k)} from the saved location.`):pmOld?L('ده الموقع المحفوظ. حرّك الخريطة عشان تغيّره.','This is the saved location. Move the map to change it.'):pmHint||L('حرّك الخريطة لحدي ما الدبوس يكون فوق المكان.','Move the map until the pin is over the place.')}
-function pmOpen(){[pc,pz,pmHint]=pmFrom();if(pmHint)pmHint+=' '+L('حرّك الخريطة لحدي ما الدبوس يكون فوق المكان.','Move the map until the pin is over the place.');pmMe=null;pmNet=null;pmT.clear();$('pmN').textContent=$('sn').value.trim();$('pmMeB').hidden=!gps;$('pmMeB').textContent=L('موقعي هسه','My location');for(const[i,t]of[['pmI',L('قرّب','Zoom in')],['pmU',L('بعّد','Zoom out')]])$(i).ariaLabel=t;$('pm').ariaLabel=L('الخريطة. حرّكها بالأسهم','Map. Move it with the arrow keys');open('dMap');pmDraw()}
+  $('pmS').textContent=pmNet===false?L('الخريطة محتاجة نت. تقدر تقفلها وتستخدم "خد موقعي هسه" أو تكتب الأرقام.','The map needs internet. You can close it and use Use my location, or type the numbers.'):k>.015?pmFound+L(`${dist(k)} من الموقع المحفوظ.`,`${dist(k)} from the saved location.`):pmFound?pmFound:pmOld?L('ده الموقع المحفوظ. حرّك الخريطة عشان تغيّره.','This is the saved location. Move the map to change it.'):pmHint||L('حرّك الخريطة لحدي ما الدبوس يكون فوق المكان.','Move the map until the pin is over the place.')}
+function pmOpen(){[pc,pz,pmHint]=pmFrom();if(pmHint)pmHint+=' '+L('حرّك الخريطة لحدي ما الدبوس يكون فوق المكان.','Move the map until the pin is over the place.');pmMe=null;pmNet=null;pmFound=pmLast='';pmT.clear();$('pmQ').value=$('sn').value.trim();$('pmQ').placeholder=L('ابحث عن مكان','Search for a place');$('pmQ').ariaLabel=$('pmQ').placeholder;$('pmR').innerHTML='';pmG();$('pmN').textContent=$('sn').value.trim();$('pmMeB').hidden=!gps;$('pmMeB').textContent=L('موقعي هسه','My location');for(const[i,t]of[['pmI',L('قرّب','Zoom in')],['pmU',L('بعّد','Zoom out')]])$(i).ariaLabel=t;$('pm').ariaLabel=L('الخريطة. حرّكها بالأسهم','Map. Move it with the arrow keys');open('dMap');pmDraw()}
 // zoom by d around a point of the map, the middle when none is given
 function pmZoom(d,ax=0,ay=0){const z=Math.min(19,Math.max(6,pz+d)),[x,y]=mpx(mll(...(p=>[p[0]+ax,p[1]+ay,pz])(mpx(pc,pz)),pz),z);pz=z;pc=mll(x-ax,y-ay,z);pmDraw()}
-function pmPan(dx,dy){const[x,y]=mpx(pc,pz);pc=mll(x-dx,y-dy,pz);pmDraw()}
+// searching: OpenStreetMap by name inside the app, only when Search is pressed, or numbers copied from Google Maps. Names of doctors are never sent
+const pmG=()=>{const q=$('pmQ').value.trim(),c=TERR[$('sc').value];$('pmGo').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([coords(q)?'':q,$('sa').value.trim(),c?nm(c):''].filter(Boolean).join(' ')||'Khartoum')};
+function pmTo(p,t){pc={lat:p.lat,lng:p.lng};pz=17;pmFound=t;$('pmR').innerHTML='';$('pmQ').blur();pmDraw()}
+const pmNum=t=>{const c=coords(t);if(c)pmTo(c,L('الموقع من الأرقام. اتأكد من الدبوس. ','From the numbers. Check the pin. '));return!!c};
+async function pmFind(){const q=$('pmQ').value.trim();if(!q||pmNum(q)||$('pmF').disabled)return;const r=$('pmR'),say=t=>r.innerHTML=`<p class="mut">${t}</p>`;if(q==pmLast&&r.innerHTML)return;
+  $('pmF').disabled=true;$('pmQ').blur();say(L('بنبحث…','Searching…'));let l=null;
+  try{const h=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=sd&viewbox=32.3,15.95,32.75,15.35&bounded=1&accept-language='+lang+'&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(15000)});if(!h.ok)throw 0;l=await h.json()}catch{}
+  $('pmF').disabled=false;if(!$('dMap').open)return;if(!Array.isArray(l)){pmLast='';return say(L('البحث محتاج نت. جرّب تاني، أو ابحث في Google Maps.','The search needs internet. Try again, or search in Google Maps.'))}
+  pmLast=q;const o=[];for(const x of l){const p={lat:+x.lat,lng:+x.lon},n=x.name||String(x.display_name).split(',')[0];if(isFinite(p.lat)&&isFinite(p.lng)&&!o.some(y=>y.n==n&&km(y.p,p)<.3))o.push({p,n,a:String(x.display_name).split(/[,،]/).map(s=>s.trim()).filter(s=>s&&s!=n).slice(0,3).join(L('، ',', '))})}
+  if(!o.length)return say(L('ما لقيناه في الخريطة دي. جرّب جزء من الاسم أو بلغة تانية، أو ابحث في Google Maps.','Not found on this map. Try part of the name or the other language, or search in Google Maps.'));
+  r.innerHTML=`<div class="vl">${o.slice(0,5).map(x=>`<button type="button" class="vr" data-p="${x.p.lat},${x.p.lng}" data-n="${esc(x.n)}"><span>${esc(x.n)}<small>${esc(x.a)}</small></span>${ic('next')}</button>`).join('')}</div>`;r.scrollTop=0}
+function pmPan(dx,dy){pmFound='';const[x,y]=mpx(pc,pz);pc=mll(x-dx,y-dy,pz);pmDraw()}
 {const e=$('pm'),off=p=>{const r=e.getBoundingClientRect();return[p.x-r.left-r.width/2,p.y-r.top-r.height/2]};
  e.addEventListener('pointerdown',v=>{if(v.target.closest('button,a'))return;pmT.set(v.pointerId,{x:v.clientX,y:v.clientY});try{e.setPointerCapture(v.pointerId)}catch{}});
  e.addEventListener('pointermove',v=>{const o=pmT.get(v.pointerId);if(!o)return;const n={x:v.clientX,y:v.clientY};
@@ -454,7 +465,13 @@ function pmPan(dx,dy){const[x,y]=mpx(pc,pz);pc=mll(x-dx,y-dy,pz);pmDraw()}
  e.addEventListener('dblclick',v=>{if(!v.target.closest('button,a'))pmZoom(1,...off({x:v.clientX,y:v.clientY}))});
  e.addEventListener('keydown',v=>{const m={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[v.key];if(m&&v.target==e){v.preventDefault();pmPan(...m)}else if(v.key=='+')pmZoom(1);else if(v.key=='-')pmZoom(-1)});
  $('pmI').onclick=()=>pmZoom(1);$('pmU').onclick=()=>pmZoom(-1);new ResizeObserver(()=>{if($('dMap').open)pmDraw()}).observe(e);
- $('pmMeB').onclick=()=>{const b=$('pmMeB');b.disabled=true;$('pmS').textContent=L('بنقرأ موقعك…','Reading your location…');locate().then(p=>{if(!$('dMap').open)return;pmMe=pc=p;pz=17;pmHint=L(`ده موقعك، الدقة ${p.acc} متر.`,`This is where you are, accurate to ${p.acc} m.`);pmDraw()}).catch(()=>$('pmS').textContent=noGps()).finally(()=>b.disabled=false)};
+ $('pmF').onclick=()=>pmFind();$('pmQ').addEventListener('keydown',v=>{if(v.key=='Enter'){v.preventDefault();pmFind()}});
+ $('pmQ').addEventListener('input',()=>{pmG();$('pmR').innerHTML='';if(!pmNum($('pmQ').value))pmLast=''});
+ $('pmR').onclick=v=>{const b=v.target.closest('[data-p]');if(!b)return;const[lat,lng]=b.dataset.p.split(',').map(Number);pmTo({lat,lng},b.dataset.n+L('. اتأكد من الدبوس. ','. Check the pin. '))};
+ $('pmGo').onclick=()=>{$('pmR').innerHTML=`<p class="mut">${L('في Google Maps اضغط مطولاً على المكان وانسخ الأرقام. بعدها ارجع هنا واضغط "الصق الأرقام".','In Google Maps, press and hold on the place and copy the numbers. Then come back here and tap Paste numbers.')}</p>`};
+ // a phone may not let a page read what was copied; then it is pasted by hand into the same box
+ $('pmP').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch{t=null}if(!$('dMap').open)return;if(t&&pmNum(t))return;$('pmQ').value='';pmG();$('pmR').innerHTML=`<p class="mut">${t==null?L('اضغط مطولاً في مربع البحث واختار "لصق".','Press and hold in the search box, then choose Paste.'):L('ما لقينا أرقام لوكيشن في النسخته. انسخها من Google Maps، زي 15.6445, 32.4777','What you copied has no location numbers. Copy them from Google Maps, like 15.6445, 32.4777')}</p>`;if(t==null)$('pmQ').focus()};
+ $('pmMeB').onclick=()=>{const b=$('pmMeB');b.disabled=true;$('pmS').textContent=L('بنقرأ موقعك…','Reading your location…');locate().then(p=>{if(!$('dMap').open)return;pmMe=pc=p;pz=17;pmFound='';pmHint=L(`ده موقعك، الدقة ${p.acc} متر.`,`This is where you are, accurate to ${p.acc} m.`);pmDraw()}).catch(()=>$('pmS').textContent=noGps()).finally(()=>b.disabled=false)};
  $('dMap').addEventListener('close',()=>{if($('dMap').open)return;pmT.clear();for(const i of pmHad.values())i.remove();pmHad.clear()});
  $('dMap').querySelector('form').onsubmit=v=>{v.preventDefault();$('sl').value=pc.lat.toFixed(6)+', '+pc.lng.toFixed(6);$('se').textContent='';$('sm').textContent=L('اخترت الموقع من الخريطة. اضغط "احفظ" عشان يتسجل.','Location chosen on the map. Press Save to keep it.');$('dMap').close();$('sl').scrollIntoView({block:'center'})}}
 // the small map on the card of a place
@@ -798,7 +815,7 @@ let cur=null,watch=null,pos=null;
 const stamp=()=>{const n=new Date();return iso(n)+'T'+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')};
 const open=d=>{const f=$(d),b=f.querySelector('.bk');if(b)b.hidden=!$('dView').open;f.was=null;f.showModal();f.scrollTop=0;setTimeout(()=>{f.was=vals(f)})},vals=f=>[...f.querySelectorAll('input,select,textarea')].map(e=>e.type=='checkbox'||e.type=='radio'?e.checked:e.value).join('\n');
 // a tap outside closes any window. It must start and end outside. When something was typed and not saved, it asks first
-const shut=d=>{if(d.id!='dMenu'&&d.was!=null&&d.was!=vals(d)&&!confirm(L('نقفل بدون ما نحفظ الكتبته؟','Close without saving what you changed?')))return;d.close()};
+const shut=d=>{if(d.id!='dMenu'&&d.id!='dMap'&&d.was!=null&&d.was!=vals(d)&&!confirm(L('نقفل بدون ما نحفظ الكتبته؟','Close without saving what you changed?')))return;d.close()};
 {let from=null;const out=e=>{const d=e.target;if(d?.tagName!='DIALOG'||!d.open)return null;const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom?d:null};
 document.addEventListener('pointerdown',e=>{from=out(e)});
 document.addEventListener('click',e=>{const d=out(e),f=from;from=null;if(d&&d==f)shut(d)})}
