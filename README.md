@@ -8,6 +8,8 @@ On Android, open the link in Chrome, then choose **Add to Home screen** and allo
 
 ## Try it first
 
+Someone new sees a welcome in three short steps. **Settings > Welcome tour** shows it again.
+
 The app opens with a sample list of invented doctors and three weeks of visits. Tick visits, edit entries and make reports in it: changes are saved, but kept apart from the real list, and its reports are marked as sample data. **Start with my list** opens the real list; **Settings > Backup, download and sample list > Try the sample list** goes back; **Reset sample** starts the sample again.
 
 ## Set up
@@ -29,6 +31,9 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 - **Working in another area today?** changes today's tasks to the area you choose, or to the area of the nearest saved place with **Update tasks from my location**. Visits already made today stay, and replaced doctors go back into the rest of the plan. **Undo** puts the list back.
 - **I'm here** records the arrival and, the first time, the place's location. **Check me in automatically** does this after a minute within 200 metres, while the page stays open.
 - On Today only the place that matters now is open; the others are one line until tapped. The next step (**I'm here**, who is left to tick, the report) stays in a bar above the menu while its card is out of sight. A doctor's name opens their card, and the pencil on a finished visit opens its details.
+- **Map of the day** opens a map with the day's places numbered in order. The streets come from OpenStreetMap when the map is opened, so that service sees which part of the city is shown, but no names. Without internet the numbered places still show.
+- When everything is ticked, the card at the top sums up the day and sends the report. A visit gives a light vibration (on the website in Chrome; the Android app needs a new APK for it).
+- **Plan** shows the days as a calendar, one row a week, each with its main area. Tap a day for its doctors, then **Open this day**.
 - Ticking a doctor asks which medicines you presented (first tap is the main product, second the reminder) and whether to come back on another day.
 - Explanations open the first time a part is seen, then wait behind its **?**. Language and hiding the explanations are in the settings button at the top.
 - **Events and reminders** on Today (first when one is due) keeps presentations and promised visits until they are done. A doctor or place you link is added to that day's list. Phone notifications work only in the Android app.
@@ -40,6 +45,7 @@ No list yet? Use **I'm at a new place** and **Register a doctor I'm visiting** t
 
 ## Reports
 
+- With nothing recorded, the report says so and offers the last day with visits. The blank form is one tap away.
 - **Send PDF** opens the phone's share menu (WhatsApp, Telegram, email). **Send as a message** sends the same report as text.
 - **Company daily form:** Doctors, Pharmacy and Units for one day, on one A4 page.
 - **Summary of a period:** totals, coverage by class and a daily log.
